@@ -97,7 +97,8 @@
           <ol>
             <li><strong>拆彈 Defuse</strong>：在引線燒完前猜中隱藏數字。每次錯誤會燒掉一截引線，並得到「更高 Higher」或「更低 Lower」提示。<br />Guess the secret before the fuse runs out. Wrong calls burn a fuse segment and reveal Higher / Lower.</li>
             <li><strong>傳炸彈 Pass the bomb</strong>：兩人或對戰莊家輪流叫號；誰叫中隱藏數字就輸了。莊家 AI 不知道答案，永遠猜現時範圍的中點。<br />Take turns on one device. Whoever hits the secret loses. Dealer AI never knows the secret and always picks the live-window midpoint.</li>
-            <li>只接受範圍內整數；空白或越界不會燒引線、也不換手。<br />Blank / non-integer / out-of-range calls are blocked gently — no fuse burn, no turn advance.</li>
+            <li><strong>觸發炸彈 Trigger the bomb</strong>：開放式派對模式——不限人數、不用輸入名字、也沒有引線。房間裡的人輪流叫號；安全叫號會縮窄「現時範圍 Live window」並累加「已安全 Safe calls」。誰叫中隱藏數字（或限時輸入倒數歸零）就引爆炸彈。<br />Open party play: any number of players share one screen — no names, no fuse. Safe calls shrink the live window and raise the safe-calls count. Whoever hits the secret (or lets the per-guess timer run out) triggers the bomb and loses.</li>
+            <li>只接受範圍內整數；空白或越界不會燒引線、也不換手、也不引爆。<br />Blank / non-integer / out-of-range calls are blocked gently — no fuse burn, no turn advance, no boom.</li>
             <li>剩 11 個或以內時，可直接點選「可以直接點 Tap a number」快捷按鈕。<br />When ≤11 numbers remain, tap any remaining number from the quick pills.</li>
           </ol>
         </div>
@@ -116,6 +117,10 @@
             <label class="seg-opt">
               <input type="radio" name="mode" value="pass" />
               <span><em>傳炸彈</em> Pass the bomb</span>
+            </label>
+            <label class="seg-opt">
+              <input type="radio" name="mode" value="trigger" />
+              <span><em>觸發炸彈</em> Trigger the bomb</span>
             </label>
           </div>
         </fieldset>
@@ -370,7 +375,7 @@
           <strong id="endSecret">—</strong>
         </p>
         <ul class="end-stats">
-          <li><span><em>已叫</em> Calls</span><strong id="endCalls">0</strong></li>
+          <li id="endCallsItem"><span id="endCallsLabel"><em>已叫</em> Calls</span><strong id="endCalls">0</strong></li>
           <li id="endStreakItem"><span><em>連續拆彈</em> Defuse streak</span><strong id="endStreak">0</strong></li>
           <li id="endLoserItem" hidden><span><em>引爆者</em> Triggered by</span><strong id="endLoser">—</strong></li>
         </ul>

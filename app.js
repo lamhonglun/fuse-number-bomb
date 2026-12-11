@@ -66,6 +66,7 @@
     endTitle: document.getElementById("endTitle"),
     endSecret: document.getElementById("endSecret"),
     endCalls: document.getElementById("endCalls"),
+    endCallsLabel: document.getElementById("endCallsLabel"),
     endStreak: document.getElementById("endStreak"),
     endStreakItem: document.getElementById("endStreakItem"),
     endLoserItem: document.getElementById("endLoserItem"),
@@ -89,6 +90,7 @@
    *  fuseLeft: number|null,
    *  fuseMax: number|null,
    *  calls: number,
+   *  safeCalls: number,
    *  history: Array<object>,
    *  input: string,
    *  turnIndex: number,
@@ -116,6 +118,7 @@
     fuseLeft: null,
     fuseMax: null,
     calls: 0,
+    safeCalls: 0,
     history: [],
     input: "",
     turnIndex: 0,
@@ -467,6 +470,7 @@
     const range = selectedValue("range");
     const timerOn = selectedValue("timer") === "on";
     const fuseMode = selectedValue("fuse");
+    // Trigger mode: open party play — hide fuse + opponent/name selectors.
     const fuseCustomOn = mode === "defuse" && fuseMode === "custom";
     els.passOptions.hidden = mode !== "pass";
     els.fuseBlock.hidden = mode !== "defuse";
@@ -502,6 +506,13 @@
     els.btnMute.querySelector(".btn-en").textContent = state.muted ? "Muted" : "Sound";
   }
 
+  function modeLabel(mode) {
+    if (mode === "defuse") return "拆彈 Defuse";
+    if (mode === "pass") return "傳炸彈 Pass";
+    if (mode === "trigger") return "觸發炸彈 Trigger";
+    return mode || "";
+  }
+
   function updateStatusChip() {
     if (state.view === "lobby") {
       els.statusChip.textContent = "大廳 Lobby";
@@ -509,15 +520,16 @@
     }
     const s = state.settings;
     if (!s) return;
-    const modeLabel = s.mode === "defuse" ? "拆彈 Defuse" : "傳炸彈 Pass";
     let extra = "";
     if (s.mode === "defuse") {
       if (s.fuseMax == null) extra = " · 無限引線 No fuse";
       else extra = ` · 引線 Fuse ${state.fuseLeft ?? s.fuseMax}/${s.fuseMax}`;
-    } else {
+    } else if (s.mode === "pass") {
       extra = ` · ${s.opponent === "dealer" ? "vs 莊家 Dealer" : "雙人 2P"}`;
+    } else if (s.mode === "trigger") {
+      extra = ` · 已安全 Safe ${state.safeCalls}`;
     }
-    els.statusChip.textContent = `${modeLabel} · ${s.rangeLabel}${extra}`;
+    els.statusChip.textContent = `${modeLabel(s.mode)} · ${s.rangeLabel}${extra}`;
   }
 
   function showView(view) {
@@ -645,7 +657,11 @@
     const remain = rangeSize(state.low, state.high);
     els.liveRange.textContent = `${state.low} – ${state.high}`;
     els.remainCount.innerHTML = `<em>剩</em> ${remain} <em>個</em>`;
-    els.callCount.innerHTML = `<em>已叫</em> ${state.calls} <em>次</em>`;
+    if (state.settings?.mode === "trigger") {
+      els.callCount.innerHTML = `<em>已安全</em> Safe calls: ${state.safeCalls}`;
+    } else {
+      els.callCount.innerHTML = `<em>已叫</em> ${state.calls} <em>次</em>`;
+    }
     renderRangeBar();
   }
 
@@ -844,11 +860,11 @@
     return {
       settings: {
         mode,
-        opponent,
+        opponent: mode === "pass" ? opponent : null,
         rangeLabel: range.label,
         min: range.min,
         max: range.max,
-        fuseMode,
+        fuseMode: mode === "defuse" ? fuseMode : "none",
         fuseMax,
         customFuseCount,
         timer: timer.enabled,
@@ -874,6 +890,7 @@
     state.fuseMax = settings.fuseMax;
     state.fuseLeft = settings.fuseMax;
     state.calls = 0;
+    state.safeCalls = 0;
     state.history = [];
     state.input = "";
     state.turnIndex = 0;
@@ -974,6 +991,13 @@
     els.endCard.classList.toggle("is-win", !!state.winner);
     els.endCard.classList.toggle("is-lose", !state.winner);
 
+    if (els.endCallsLabel) {
+      els.endCallsLabel.innerHTML =
+        s.mode === "trigger"
+          ? "<em>引爆前已安全</em> Safe calls before boom"
+          : "<em>已叫</em> Calls";
+    }
+
     if (s.mode === "defuse") {
       if (state.winner) {
         els.endEyebrow.textContent = "拆彈成功 Defused";
@@ -985,6 +1009,18 @@
       els.endStreakItem.hidden = false;
       els.endLoserItem.hidden = true;
       els.endStreak.textContent = String(state.streak);
+      els.endCalls.textContent = String(state.calls);
+    } else if (s.mode === "trigger") {
+      els.endEyebrow.textContent = "炸彈引爆！ Boom!";
+      if (state.endReason === "timeout") {
+        els.endTitle.textContent = "時間到 · 炸彈引爆！ Time's up · Boom!";
+      } else {
+        els.endTitle.textContent = "炸彈引爆！Boom!";
+      }
+      els.endStreakItem.hidden = true;
+      els.endLoserItem.hidden = true;
+      // Calls made before the bomb went off = safe calls only.
+      els.endCalls.textContent = String(state.safeCalls);
     } else {
       els.endEyebrow.textContent = "炸彈響了 Bomb popped";
       if (state.endReason === "timeout") {
@@ -995,10 +1031,10 @@
       els.endStreakItem.hidden = true;
       els.endLoserItem.hidden = false;
       els.endLoser.textContent = state.loserName || "—";
+      els.endCalls.textContent = String(state.calls);
     }
 
     els.endSecret.textContent = String(state.secret);
-    els.endCalls.textContent = String(state.calls);
   }
 
   function onTimerExpired() {
@@ -1018,6 +1054,14 @@
       }
       setFeedback("時間到", "Time's up — fuse burns", "invalid");
       startGuessTimer();
+      return;
+    }
+
+    if (state.settings.mode === "trigger") {
+      // Open party: timer out = current caller triggers the bomb.
+      appendHistory("⏱", "時間到 · 引爆 Time's up · Boom", "");
+      setFeedback("炸彈引爆！", "Boom!", "invalid");
+      endGame({ win: false, reason: "timeout" });
       return;
     }
 
@@ -1072,12 +1116,23 @@
         appendHistory(value, "拆彈成功 Defused!", who);
         setFeedback("拆彈成功！", "Defused!", "higher");
         endGame({ win: true });
+      } else if (state.settings.mode === "trigger") {
+        appendHistory(value, "炸彈引爆！ Boom!", who);
+        setFeedback("炸彈引爆！", "Boom!", "invalid");
+        renderStats();
+        updateStatusChip();
+        endGame({ win: false });
       } else {
         appendHistory(value, "炸彈響了 Boom!", who);
         setFeedback("輕輕啵一聲", "You hit the bomb", "invalid");
         endGame({ win: false, loserName: who });
       }
       return;
+    }
+
+    // Safe guess — shrink the live window.
+    if (state.settings.mode === "trigger") {
+      state.safeCalls += 1;
     }
 
     if (value < state.secret) {
@@ -1094,6 +1149,7 @@
 
     renderStats();
     renderQuickPills();
+    updateStatusChip();
 
     if (state.settings.mode === "defuse") {
       const dead = burnFuse();
@@ -1107,6 +1163,12 @@
         endGame({ win: false });
         return;
       }
+      startGuessTimer();
+      return;
+    }
+
+    if (state.settings.mode === "trigger") {
+      // No fuse, no fixed roster — just reset the per-guess timer for the next caller.
       startGuessTimer();
       return;
     }
