@@ -192,6 +192,7 @@
               <span><em>不需要引線</em> No fuse</span>
             </label>
           </div>
+          <p class="hint fuse-hint" id="fuseHint">標準引線 = 最佳二分搜尋次數 · Standard uses optimal binary-search guesses</p>
         </fieldset>
 
         <fieldset class="field-block">
@@ -205,8 +206,25 @@
             </label>
             <label class="seg-opt">
               <input type="radio" name="timer" value="on" />
-              <span><em>限時輸入</em> On · 12s</span>
+              <span><em>限時輸入</em> On</span>
             </label>
+          </div>
+          <div class="timer-custom" id="timerCustom" hidden>
+            <label class="timer-value-label">
+              <span class="lbl"><em>時長</em> Duration</span>
+              <input type="number" id="timerValue" min="1" step="1" value="15" inputmode="numeric" />
+            </label>
+            <div class="seg timer-unit-seg" role="radiogroup" aria-label="單位 Unit">
+              <label class="seg-opt">
+                <input type="radio" name="timerUnit" value="seconds" checked />
+                <span><em>秒</em> Seconds</span>
+              </label>
+              <label class="seg-opt">
+                <input type="radio" name="timerUnit" value="minutes" />
+                <span><em>分鐘</em> Minutes</span>
+              </label>
+            </div>
+            <p class="hint" id="timerHint">秒 3–600 · 分鐘 1–10 · Seconds 3–600 · Minutes 1–10</p>
           </div>
         </fieldset>
 
@@ -263,7 +281,7 @@
           <div class="timer-bar-wrap" id="timerWrap" hidden>
             <div class="timer-label">
               <span><em>限時</em> Timer</span>
-              <strong id="timerText">12s</strong>
+              <strong id="timerText">15s</strong>
             </div>
             <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
           </div>

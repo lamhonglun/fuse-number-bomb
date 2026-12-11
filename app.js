@@ -1,7 +1,12 @@
 (() => {
   "use strict";
 
-  const GUESS_TIMER_SECONDS = 12;
+  const DEFAULT_TIMER_VALUE = 15;
+  const TIMER_MIN_SECONDS = 3;
+  const TIMER_MAX_SECONDS = 600;
+  const TIMER_MIN_MINUTES = 1;
+  const TIMER_MAX_MINUTES = 10;
+  const TIMER_URGENT_SECONDS = 5;
   const QUICK_PILL_THRESHOLD = 11;
   const MAX_CUSTOM_BOUND = 1_000_000_000;
   const CALL_LOCK_MS = 400;
@@ -26,6 +31,10 @@
     customHint: document.getElementById("customHint"),
     fuseBlock: document.getElementById("fuseBlock"),
     fusePreview: document.getElementById("fusePreview"),
+    fuseHint: document.getElementById("fuseHint"),
+    timerCustom: document.getElementById("timerCustom"),
+    timerValue: document.getElementById("timerValue"),
+    timerHint: document.getElementById("timerHint"),
     lobbyError: document.getElementById("lobbyError"),
     turnBanner: document.getElementById("turnBanner"),
     ornamentStage: document.getElementById("ornamentStage"),
@@ -81,7 +90,9 @@
    *  ended: boolean,
    *  winner: boolean|null,
    *  loserName: string|null,
+   *  endReason: string|null,
    *  timerEnabled: boolean,
+   *  timerSeconds: number,
    *  timerLeft: number,
    *  timerId: number|null,
    *  tensionTickId: number|null,
@@ -106,8 +117,10 @@
     ended: false,
     winner: null,
     loserName: null,
+    endReason: null,
     timerEnabled: false,
-    timerLeft: GUESS_TIMER_SECONDS,
+    timerSeconds: DEFAULT_TIMER_VALUE,
+    timerLeft: DEFAULT_TIMER_VALUE,
     timerId: null,
     tensionTickId: null,
     roundId: 0,
@@ -276,6 +289,66 @@
     return null;
   }
 
+  function parseTimerSettings() {
+    const enabled = selectedValue("timer") === "on";
+    const unit = selectedValue("timerUnit") || "seconds";
+    const raw = Number(els.timerValue.value);
+    return { enabled, unit, value: raw };
+  }
+
+  function validateTimerSettings({ enabled, unit, value }) {
+    if (!enabled) return null;
+    if (!Number.isInteger(value)) {
+      return "請輸入整數時長 Enter a whole-number duration";
+    }
+    if (unit === "minutes") {
+      if (value < TIMER_MIN_MINUTES || value > TIMER_MAX_MINUTES) {
+        return `分鐘須為 ${TIMER_MIN_MINUTES}–${TIMER_MAX_MINUTES} · Minutes must be ${TIMER_MIN_MINUTES}–${TIMER_MAX_MINUTES}`;
+      }
+      return null;
+    }
+    if (value < TIMER_MIN_SECONDS || value > TIMER_MAX_SECONDS) {
+      return `秒數須為 ${TIMER_MIN_SECONDS}–${TIMER_MAX_SECONDS} · Seconds must be ${TIMER_MIN_SECONDS}–${TIMER_MAX_SECONDS}`;
+    }
+    return null;
+  }
+
+  function timerDurationSeconds({ enabled, unit, value }) {
+    if (!enabled) return 0;
+    if (unit === "minutes") return value * 60;
+    return value;
+  }
+
+  function formatTimerDisplay(totalSeconds) {
+    const secs = Math.max(0, Math.ceil(totalSeconds));
+    if (secs < 60) return `${secs}s`;
+    const mm = Math.floor(secs / 60);
+    const ss = secs % 60;
+    return `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  }
+
+  function updateTimerHint() {
+    const timer = parseTimerSettings();
+    const err = validateTimerSettings(timer);
+    if (!timer.enabled) {
+      els.timerHint.textContent = `秒 ${TIMER_MIN_SECONDS}–${TIMER_MAX_SECONDS} · 分鐘 ${TIMER_MIN_MINUTES}–${TIMER_MAX_MINUTES} · Seconds ${TIMER_MIN_SECONDS}–${TIMER_MAX_SECONDS} · Minutes ${TIMER_MIN_MINUTES}–${TIMER_MAX_MINUTES}`;
+      els.timerHint.classList.remove("is-error");
+      return err;
+    }
+    if (err) {
+      els.timerHint.textContent = err;
+      els.timerHint.classList.add("is-error");
+    } else {
+      const total = timerDurationSeconds(timer);
+      els.timerHint.textContent =
+        timer.unit === "minutes"
+          ? `共 ${total} 秒 · ${formatTimerDisplay(total)} total`
+          : `秒 ${TIMER_MIN_SECONDS}–${TIMER_MAX_SECONDS} · 分鐘 ${TIMER_MIN_MINUTES}–${TIMER_MAX_MINUTES}`;
+      els.timerHint.classList.remove("is-error");
+    }
+    return err;
+  }
+
   function maxInputDigits() {
     const hi = Math.max(1, Math.trunc(state.originalHigh || state.high || 1));
     return Math.max(1, String(hi).length);
@@ -332,12 +405,19 @@
     const mode = selectedValue("mode");
     const opponent = selectedValue("opponent");
     const range = selectedValue("range");
+    const timerOn = selectedValue("timer") === "on";
+    const fuseMode = selectedValue("fuse");
     els.passOptions.hidden = mode !== "pass";
     els.fuseBlock.hidden = mode !== "defuse";
+    if (els.fuseHint) {
+      els.fuseHint.hidden = mode !== "defuse" || fuseMode !== "standard";
+    }
     const customOn = range === "custom";
     els.customRange.hidden = !customOn;
     els.customMin.disabled = !customOn;
     els.customMax.disabled = !customOn;
+    els.timerCustom.hidden = !timerOn;
+    els.timerValue.disabled = !timerOn;
     if (mode === "pass") {
       const vsDealer = opponent === "dealer";
       els.player2Label.hidden = vsDealer;
@@ -348,6 +428,7 @@
       }
     }
     updateFusePreview();
+    updateTimerHint();
   }
 
   function setMuteUI() {
@@ -505,15 +586,15 @@
     const frag = document.createDocumentFragment();
     state.history.forEach((item) => {
       const li = document.createElement("li");
+      li.className = "call-chip";
+      const who = item.who ? ` · ${item.who}` : "";
       li.innerHTML = `
         <span class="call-num">${item.value}</span>
-        <span class="call-note">${item.note}</span>
-        <span class="call-who">${item.who || ""}</span>
+        <span class="call-note">${item.note}${who}</span>
       `;
       frag.appendChild(li);
     });
     els.callHistory.appendChild(frag);
-    els.callHistory.scrollTop = 0;
   }
 
   function renderQuickPills() {
@@ -592,33 +673,48 @@
     }
   }
 
+  function clearGuessTimerDisplay() {
+    stopGuessTimer();
+    els.timerWrap.hidden = true;
+    els.timerWrap.classList.remove("is-urgent");
+    els.timerFill.style.width = "100%";
+    els.timerText.textContent = formatTimerDisplay(state.timerSeconds || DEFAULT_TIMER_VALUE);
+  }
+
   function startGuessTimer() {
     stopGuessTimer();
     if (!state.timerEnabled || state.ended || state.view !== "game") {
-      els.timerWrap.hidden = true;
+      clearGuessTimerDisplay();
       return;
     }
-    // Dealer AI does not use the human timer while thinking.
+    // Dealer AI does not use the human timer while thinking — pause cleanly.
     if (isDealerTurn()) {
       els.timerWrap.hidden = true;
+      els.timerWrap.classList.remove("is-urgent");
       return;
     }
+    const duration = Math.max(1, state.timerSeconds || DEFAULT_TIMER_VALUE);
     els.timerWrap.hidden = false;
-    els.timerWrap.classList.remove("is-urgent");
-    state.timerLeft = GUESS_TIMER_SECONDS;
-    els.timerText.textContent = `${state.timerLeft}s`;
+    state.timerLeft = duration;
+    els.timerText.textContent = formatTimerDisplay(state.timerLeft);
     els.timerFill.style.width = "100%";
+    els.timerWrap.classList.toggle("is-urgent", state.timerLeft <= TIMER_URGENT_SECONDS);
 
     state.timerId = window.setInterval(() => {
       if (state.ended || state.view !== "game") {
+        clearGuessTimerDisplay();
+        return;
+      }
+      if (isDealerTurn()) {
         stopGuessTimer();
+        els.timerWrap.hidden = true;
         return;
       }
       state.timerLeft -= 1;
-      const pct = Math.max(0, (state.timerLeft / GUESS_TIMER_SECONDS) * 100);
+      const pct = Math.max(0, (state.timerLeft / duration) * 100);
       els.timerFill.style.width = `${pct}%`;
-      els.timerText.textContent = `${Math.max(0, state.timerLeft)}s`;
-      if (state.timerLeft <= 3) {
+      els.timerText.textContent = formatTimerDisplay(Math.max(0, state.timerLeft));
+      if (state.timerLeft <= TIMER_URGENT_SECONDS && state.timerLeft > 0) {
         els.timerWrap.classList.add("is-urgent");
         SFX.tick();
       }
@@ -654,13 +750,16 @@
     }
 
     const fuseMode = selectedValue("fuse") || "standard";
-    const timer = selectedValue("timer") === "on";
+    const timer = parseTimerSettings();
+    const timerError = validateTimerSettings(timer);
+    if (timerError) return { error: timerError };
     const opponent = selectedValue("opponent") || "pvp";
     const p1 = (els.player1Name.value || "玩家一 P1").trim() || "玩家一 P1";
     let p2 = (els.player2Name.value || "玩家二 P2").trim() || "玩家二 P2";
     if (mode === "pass" && opponent === "dealer") p2 = "莊家 Dealer";
 
     const fuseMax = mode === "defuse" ? fuseForSettings(range.min, range.max, fuseMode) : null;
+    const timerSeconds = timerDurationSeconds(timer);
 
     return {
       settings: {
@@ -671,7 +770,10 @@
         max: range.max,
         fuseMode,
         fuseMax,
-        timer,
+        timer: timer.enabled,
+        timerSeconds,
+        timerUnit: timer.unit,
+        timerValue: timer.value,
         players: mode === "pass" ? [p1, p2] : [],
       },
     };
@@ -698,13 +800,16 @@
     state.ended = false;
     state.winner = null;
     state.loserName = null;
-    state.timerEnabled = settings.timer;
-    state.timerLeft = GUESS_TIMER_SECONDS;
+    state.endReason = null;
+    state.timerEnabled = !!settings.timer;
+    state.timerSeconds = settings.timerSeconds || DEFAULT_TIMER_VALUE;
+    state.timerLeft = state.timerSeconds;
 
     els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
     els.confetti.innerHTML = "";
     els.bombFace.textContent = "?";
     els.inputHint.textContent = "";
+    els.keypad.classList.add("is-ready");
 
     showView("game");
     setFeedback("準備好了", "開始猜吧 Start guessing");
@@ -746,11 +851,13 @@
     return state.fuseLeft <= 0;
   }
 
-  function endGame({ win, loserName = null }) {
+  function endGame({ win, loserName = null, reason = null }) {
     clearTimers();
+    clearGuessTimerDisplay();
     state.ended = true;
     state.winner = win;
     state.loserName = loserName;
+    state.endReason = reason;
     els.bombFace.textContent = String(state.secret);
     els.ornamentStage.classList.remove("is-tension");
 
@@ -799,7 +906,11 @@
       els.endStreak.textContent = String(state.streak);
     } else {
       els.endEyebrow.textContent = "炸彈響了 Bomb popped";
-      els.endTitle.textContent = `${state.loserName || "—"} 叫中了 hit the number`;
+      if (state.endReason === "timeout") {
+        els.endTitle.textContent = `${state.loserName || "—"} 時間到 · 輕輕啵一聲 Time's up · soft pop`;
+      } else {
+        els.endTitle.textContent = `${state.loserName || "—"} 叫中了 hit the number`;
+      }
       els.endStreakItem.hidden = true;
       els.endLoserItem.hidden = false;
       els.endLoser.textContent = state.loserName || "—";
@@ -811,32 +922,29 @@
 
   function onTimerExpired() {
     if (state.ended || state.view !== "game") return;
-    els.inputHint.textContent = "時間到！換下一手 Time's up";
-    SFX.invalid();
+    els.inputHint.textContent = "時間到 Time's up";
+    state.input = "";
+    renderInput();
 
     if (state.settings.mode === "defuse") {
+      SFX.invalid();
       const dead = burnFuse();
-      appendHistory("⏱", "時間到 Time up", "");
+      appendHistory("⏱", "時間到 Time's up", "");
       if (dead) {
         setFeedback("引線燒盡", "Fuse burned out", "invalid");
         endGame({ win: false });
         return;
       }
-      setFeedback("時間到", "Fuse tick… try again", "invalid");
-      state.input = "";
-      renderInput();
+      setFeedback("時間到", "Time's up — fuse burns", "invalid");
       startGuessTimer();
       return;
     }
 
-    // Pass mode timeout is a forced call of the live-window midpoint,
-    // so the current player cannot skip a forced loss or stall the round.
-    const forced = midpoint(state.low, state.high);
-    appendHistory("⏱", "時間到 Time up", currentPlayerName());
-    setFeedback("時間到", `Forced call ${forced}`, "invalid");
-    state.input = "";
-    renderInput();
-    submitCall(forced);
+    // Pass the bomb: timeout gently pops the bomb — current player loses.
+    const who = currentPlayerName();
+    appendHistory("⏱", "時間到 Time's up", who);
+    setFeedback("輕輕啵一聲", "Time's up — soft pop", "invalid");
+    endGame({ win: false, loserName: who, reason: "timeout" });
   }
 
   function submitCall(forcedValue) {
@@ -968,11 +1076,14 @@
   function goHall() {
     clearTimers();
     clearPendingCallbacks();
+    clearGuessTimerDisplay();
     state.roundId += 1;
     state.ended = true;
+    state.timerEnabled = false;
     els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
+    els.keypad.classList.remove("is-ready");
     showView("lobby");
-    updateFusePreview();
+    updateLobbyVisibility();
   }
 
   function replaySameRules() {
@@ -997,19 +1108,28 @@
 
   /* ========== Events ========== */
   function bind() {
-    document.querySelectorAll('input[name="mode"], input[name="opponent"], input[name="range"], input[name="fuse"]').forEach((el) => {
-      el.addEventListener("change", () => {
-        updateLobbyVisibility();
-        els.lobbyError.hidden = true;
+    document
+      .querySelectorAll(
+        'input[name="mode"], input[name="opponent"], input[name="range"], input[name="fuse"], input[name="timer"], input[name="timerUnit"]'
+      )
+      .forEach((el) => {
+        el.addEventListener("change", () => {
+          updateLobbyVisibility();
+          els.lobbyError.hidden = true;
+        });
       });
-    });
 
     els.customMin.addEventListener("input", updateFusePreview);
     els.customMax.addEventListener("input", updateFusePreview);
+    els.timerValue.addEventListener("input", () => {
+      updateTimerHint();
+      els.lobbyError.hidden = true;
+    });
 
     els.lobbyForm.addEventListener("submit", (e) => {
       e.preventDefault();
       ensureAudio();
+      updateTimerHint();
       const result = collectSettings();
       if (result.error) {
         els.lobbyError.hidden = false;
