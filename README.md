@@ -27,4 +27,6 @@ Settings → Pages → Deploy from branch → `/` (root). Site serves `index.htm
 - **拆彈 Defuse** — guess the secret before the fuse runs out
 - **傳炸彈 Pass the bomb** — 2 players or vs Dealer AI (midpoint of the live window); whoever hits the secret loses
 
+Optional **per-guess timer**: custom duration in seconds (3–600) or minutes (1–10). In Defuse, timeout burns one fuse; in Pass the bomb, timeout gently pops the bomb for the current player.
+
 Sound starts **muted** for hall projectors; unmute from the top bar.

@@ -261,8 +261,8 @@ input {
 .btn-cta {
   width: 100%;
   max-width: 420px;
-  margin: 4px auto 0;
-  padding: 0.85rem 1.25rem;
+  margin: 2px auto 0;
+  padding: 0.75rem 1.15rem;
   font-size: 1.05rem;
 }
 
@@ -288,18 +288,28 @@ input {
   animation: panelIn 0.45s ease both;
 }
 
+/* Gameplay panel: no opacity fade so the keypad is full-contrast immediately */
+.panel.game {
+  animation: panelSlide 0.28s ease both;
+}
+
 @keyframes panelIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes panelSlide {
+  from { transform: translateY(8px); }
+  to { transform: none; }
 }
 
 /* —— Lobby —— */
 .lobby-hero {
   display: grid;
   grid-template-columns: minmax(120px, 180px) 1fr;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .lobby-copy .eyebrow {
@@ -418,14 +428,14 @@ input {
   border: 1px solid rgba(212, 175, 55, 0.28);
   border-radius: 14px;
   background: rgba(8, 24, 16, 0.45);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   overflow: hidden;
 }
 
 .accordion summary {
   cursor: pointer;
   list-style: none;
-  padding: 14px 18px;
+  padding: 10px 14px;
   display: flex;
   gap: 10px;
   align-items: baseline;
@@ -470,12 +480,12 @@ input {
 
 .lobby-form {
   display: grid;
-  gap: 10px;
+  gap: 7px;
 }
 
 .field-block {
   margin: 0;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 1px solid rgba(212, 175, 55, 0.22);
   border-radius: 14px;
   background: rgba(8, 24, 16, 0.35);
@@ -524,15 +534,31 @@ input {
   border-radius: 999px;
   border: 1.5px solid rgba(212, 175, 55, 0.3);
   background: rgba(247, 240, 221, 0.06);
+  /* Snap text color (no color transition) so selected cream pills never
+     show light-on-cream / dark-on-dark mid-animation — same as Mode/Fuse. */
   color: var(--cream);
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-text-fill-color: var(--cream);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.seg-opt input:checked + span {
+.seg-opt span em {
+  color: inherit;
+  -webkit-text-fill-color: inherit;
+}
+
+.seg-opt input:checked + span,
+.seg-opt:has(input:checked) span {
   background: linear-gradient(180deg, var(--cream-btn), #e6d4a4);
   color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
   border-color: #b8941f;
   font-weight: 700;
+}
+
+.seg-opt input:checked + span em,
+.seg-opt:has(input:checked) span em {
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
 }
 
 .seg-opt input:focus-visible + span {
@@ -544,14 +570,14 @@ input {
 .name-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 .custom-range label,
 .name-row label {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .lbl {
@@ -560,20 +586,51 @@ input {
 }
 
 .custom-range input,
-.name-row input {
+.name-row input,
+.timer-custom input {
   width: 100%;
   border-radius: 12px;
   border: 1.5px solid rgba(212, 175, 55, 0.35);
   background: rgba(8, 24, 16, 0.65);
   color: var(--cream);
-  padding: 0.7rem 0.85rem;
+  padding: 0.55rem 0.75rem;
 }
 
 .hint {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--muted);
+}
+
+.hint.is-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.fuse-hint {
+  margin-top: 6px;
+}
+
+.timer-custom {
+  display: grid;
+  grid-template-columns: minmax(88px, 120px) 1fr;
+  gap: 8px 10px;
+  align-items: end;
+  margin-top: 8px;
+}
+
+.timer-value-label {
+  display: grid;
+  gap: 4px;
+}
+
+.timer-unit-seg {
+  align-self: end;
+}
+
+.timer-custom .hint {
+  grid-column: 1 / -1;
 }
 
 .form-error {
@@ -644,9 +701,17 @@ input {
 .timer-label {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 0.85rem;
   margin-bottom: 6px;
   color: var(--muted);
+}
+
+.timer-label strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+  font-size: 1.05rem;
+  transition: color 0.15s ease;
 }
 
 .timer-track {
@@ -665,6 +730,14 @@ input {
   transition: width 0.1s linear;
 }
 
+.timer-bar-wrap.is-urgent {
+  color: var(--danger);
+}
+
+.timer-bar-wrap.is-urgent .timer-label strong {
+  color: var(--red-bright);
+}
+
 .timer-bar-wrap.is-urgent .timer-fill {
   background: linear-gradient(90deg, var(--red), #ff8a5c);
 }
@@ -678,41 +751,43 @@ input {
 .call-list {
   list-style: none;
   margin: 0;
-  padding: 0;
-  max-height: min(22vh, 200px);
-  overflow: auto;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: none;
+  overflow: visible;
   border: 1px solid rgba(212, 175, 55, 0.2);
   border-radius: 12px;
   background: rgba(8, 24, 16, 0.4);
 }
 
-.call-list li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 10px;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 0.9rem;
-}
-
-.call-list li:last-child {
-  border-bottom: none;
+.call-list li,
+.call-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(247, 240, 221, 0.08);
+  font-size: 0.82rem;
+  line-height: 1.25;
+  max-width: 100%;
 }
 
 .call-num {
   font-weight: 800;
   color: var(--gold-soft);
-  min-width: 2.5ch;
+  font-variant-numeric: tabular-nums;
 }
 
 .call-note {
   color: var(--muted);
-}
-
-.call-who {
-  color: var(--cream);
-  opacity: 0.8;
-  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
 }
 
 .feedback-banner {
@@ -886,6 +961,13 @@ input {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+  opacity: 1;
+}
+
+.keypad.is-ready,
+.keypad .key {
+  opacity: 1;
+  filter: none;
 }
 
 .key {
@@ -900,6 +982,7 @@ input {
   cursor: pointer;
   box-shadow: 0 3px 0 rgba(120, 90, 20, 0.22);
   transition: transform 0.1s ease, filter 0.1s ease;
+  opacity: 1;
 }
 
 .key:hover {
@@ -1063,7 +1146,7 @@ input {
   }
 
   .call-list {
-    max-height: 180px;
+    max-height: none;
   }
 }
 
@@ -1098,7 +1181,8 @@ input {
   }
 
   .custom-range,
-  .name-row {
+  .name-row,
+  .timer-custom {
     grid-template-columns: 1fr;
   }
 
@@ -1126,7 +1210,8 @@ input {
   }
 }
 
-@media (max-height: 820px) and (min-width: 861px) {
+/* 1080p / projector: keep Light the fuse above the fold with options expanded */
+@media (max-height: 1100px) and (min-width: 861px) {
   .topbar {
     min-height: 56px;
     padding-top: 6px;
@@ -1138,59 +1223,87 @@ input {
   }
 
   .stage {
-    padding-top: 6px;
-    padding-bottom: 16px;
+    padding-top: 4px;
+    padding-bottom: 12px;
   }
 
   .panel {
-    padding: 12px 16px;
+    padding: 10px 14px;
   }
 
   .lobby-hero {
-    grid-template-columns: minmax(90px, 120px) 1fr;
-    margin-bottom: 6px;
-    gap: 12px;
+    grid-template-columns: minmax(80px, 110px) 1fr;
+    margin-bottom: 4px;
+    gap: 10px;
   }
 
   .lobby-ornament .wreath-bomb {
-    width: 110px;
+    width: 96px;
   }
 
   .lobby-copy .eyebrow {
-    margin-bottom: 4px;
+    margin-bottom: 2px;
+    font-size: 0.72rem;
   }
 
   .lobby-copy h2 {
-    font-size: clamp(1.1rem, 2vw, 1.45rem);
-    margin-bottom: 4px;
+    font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+    margin-bottom: 2px;
   }
 
   .lobby-copy .lede {
     display: none;
   }
 
+  .accordion {
+    margin-bottom: 6px;
+  }
+
   .accordion summary {
-    padding: 10px 14px;
-  }
-
-  .lobby-form {
-    gap: 8px;
-  }
-
-  .field-block {
     padding: 8px 12px;
   }
 
+  .lobby-form {
+    gap: 6px;
+  }
+
+  .field-block {
+    padding: 6px 10px;
+  }
+
+  .seg {
+    gap: 6px;
+  }
+
   .seg-opt span {
-    padding: 0.4rem 0.75rem;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.92rem;
+  }
+
+  .custom-range,
+  .name-row,
+  .timer-custom {
+    margin-top: 6px;
+    gap: 8px;
+  }
+
+  .custom-range input,
+  .name-row input,
+  .timer-custom input {
+    padding: 0.45rem 0.65rem;
+  }
+
+  .hint,
+  .fuse-hint {
+    font-size: 0.72rem;
+  }
+
+  .btn-cta {
+    padding: 0.65rem 1rem;
   }
 
   .play-ornament .wreath-bomb {
     width: min(100%, 180px);
-  }
-
-  .call-list {
-    max-height: min(16vh, 140px);
   }
 
   .feedback-banner {
@@ -1200,6 +1313,24 @@ input {
 
   .key {
     min-height: 46px;
+  }
+}
+
+@media (max-height: 820px) and (min-width: 861px) {
+  .lobby-ornament .wreath-bomb {
+    width: 84px;
+  }
+
+  .lobby-form {
+    gap: 5px;
+  }
+
+  .field-block {
+    padding: 5px 8px;
+  }
+
+  .seg-opt span {
+    padding: 0.3rem 0.6rem;
   }
 }
 
