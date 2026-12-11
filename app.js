@@ -138,10 +138,25 @@
     callLockUntil: 0,
   };
 
-  /* ========== Web Audio ========== */
+  /* ========== Audio (MP3 + Web Audio fallback) ========== */
+  /** Relative paths so GitHub Pages serves ./sounds/ from the site root. */
+  const SOUND_FILES = {
+    tap: "./sounds/tap.mp3",
+    higher: "./sounds/higher.mp3",
+    lower: "./sounds/lower.mp3",
+    invalid: "./sounds/invalid.mp3",
+    tick: "./sounds/tick.mp3",
+    defuseWin: "./sounds/defuse-win.mp3",
+    boom: "./sounds/boom.mp3",
+    timeoutBoom: "./sounds/timeout-boom.mp3",
+  };
+
   let audioCtx = null;
   /** @type {Array<{ source: AudioScheduledSourceNode, gain: GainNode }>} */
   const activeSfxNodes = [];
+  /** @type {Record<string, { audio: HTMLAudioElement, failed: boolean }>} */
+  const mp3Entries = {};
+  let mp3Primed = false;
 
   /**
    * Create / resume AudioContext. Must be called synchronously inside a
@@ -160,8 +175,77 @@
     return audioCtx;
   }
 
+  function preloadMp3s() {
+    for (const [key, src] of Object.entries(SOUND_FILES)) {
+      if (mp3Entries[key]) continue;
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.volume = 1.0;
+      audio.src = src;
+      const entry = { audio, failed: false };
+      audio.addEventListener(
+        "error",
+        () => {
+          entry.failed = true;
+        },
+        { once: true }
+      );
+      try {
+        audio.load();
+      } catch {
+        entry.failed = true;
+      }
+      mp3Entries[key] = entry;
+    }
+  }
+
+  /**
+   * Mute-play-pause each clip once inside a user gesture so iOS Safari
+   * allows later unmuted playback without another gesture.
+   */
+  function primeMp3s() {
+    if (mp3Primed) return;
+    mp3Primed = true;
+    for (const entry of Object.values(mp3Entries)) {
+      if (!entry || entry.failed || !entry.audio) continue;
+      const a = entry.audio;
+      try {
+        a.muted = true;
+        a.currentTime = 0;
+        const p = a.play();
+        const finish = () => {
+          try {
+            a.pause();
+            a.currentTime = 0;
+          } catch {
+            /* ignore */
+          }
+          a.muted = false;
+          a.volume = 1.0;
+        };
+        if (p && typeof p.then === "function") {
+          p.then(finish).catch(() => {
+            a.muted = false;
+            a.volume = 1.0;
+            // Allow another gesture to retry priming if unlock failed.
+            mp3Primed = false;
+          });
+        } else {
+          finish();
+        }
+      } catch {
+        a.muted = false;
+        a.volume = 1.0;
+        mp3Primed = false;
+      }
+    }
+  }
+
   function unlockAudio() {
-    return ensureAudio();
+    ensureAudio();
+    preloadMp3s();
+    primeMp3s();
+    return audioCtx;
   }
 
   function trackSfx(source, gain) {
@@ -177,8 +261,24 @@
     );
   }
 
+  function stopMp3Elements() {
+    for (const entry of Object.values(mp3Entries)) {
+      const a = entry?.audio;
+      if (!a) continue;
+      try {
+        if (!a.paused) a.pause();
+        a.currentTime = 0;
+        a.volume = 1.0;
+        a.muted = false;
+      } catch {
+        /* ignore teardown races */
+      }
+    }
+  }
+
   /** Fade out / stop any in-flight end-of-round (or other) SFX. */
   function stopAllSfx(fadeMs = 70) {
+    stopMp3Elements();
     if (!activeSfxNodes.length) return;
     const ctx = audioCtx;
     const now = ctx ? ctx.currentTime : 0;
@@ -202,6 +302,38 @@
       } catch {
         /* ignore teardown races */
       }
+    }
+  }
+
+  /**
+   * Prefer MP3; on missing/failed file (or rejected play()), run the
+   * Web Audio synthesizer fallback. Pass restart:true for rapid re-triggers
+   * (tap) so currentTime resets to 0.
+   */
+  function playWithFallback(key, fallbackFn, { restart = false } = {}) {
+    if (state.muted) return;
+    const entry = mp3Entries[key];
+    if (!entry || entry.failed || !entry.audio) {
+      if (typeof fallbackFn === "function") fallbackFn();
+      return;
+    }
+    const a = entry.audio;
+    try {
+      a.volume = 1.0;
+      a.muted = false;
+      if (restart || !a.paused) {
+        a.currentTime = 0;
+      }
+      const p = a.play();
+      if (p && typeof p.then === "function") {
+        p.catch(() => {
+          // Autoplay / unlock misses are transient — keep the clip for later taps.
+          if (state.muted) return;
+          if (typeof fallbackFn === "function") fallbackFn();
+        });
+      }
+    } catch {
+      if (typeof fallbackFn === "function") fallbackFn();
     }
   }
 
@@ -310,36 +442,35 @@
   function playEndRoundSfx({ win, loserName = null, reason = null }) {
     if (state.muted) return;
     unlockAudio();
+    // Timer-expiry boom is shared across modes (distinct clip from secret-hit boom).
+    if (reason === "timeout") {
+      SFX.timeoutBoom();
+      return;
+    }
     const mode = state.settings?.mode;
     if (mode === "defuse") {
       if (win) SFX.defuseWin();
-      else SFX.defuseLose();
+      else SFX.boom({ synth: "defuseLose" });
       return;
     }
     if (mode === "pass") {
-      if (isDealerLoser(loserName)) SFX.passDealerWin();
-      else SFX.passPlayerLose();
+      if (isDealerLoser(loserName)) SFX.defuseWin({ synth: "passDealerWin" });
+      else SFX.boom({ synth: "passPlayerLose" });
       return;
     }
     if (mode === "trigger") {
-      if (reason === "timeout") SFX.triggerTimeoutBoom();
-      else SFX.triggerBoom();
+      SFX.boom({ synth: "triggerBoom" });
       return;
     }
     if (win) SFX.defuseWin();
-    else SFX.defuseLose();
+    else SFX.boom({ synth: "defuseLose" });
   }
 
-  const SFX = {
+  /** Mode-specific Web Audio synthesizer cues kept as automatic MP3 fallbacks. */
+  const Synth = {
     tap() {
       tone({ freq: 880, type: "triangle", duration: 0.05, gain: 0.05 });
       tone({ freq: 1320, type: "sine", duration: 0.04, gain: 0.025, when: 0.01 });
-    },
-    /** Soft confirmation when host switches Muted → Sound On. */
-    unmuteConfirm() {
-      tone({ freq: 659, type: "sine", duration: 0.14, gain: 0.055, attack: 0.01 });
-      tone({ freq: 988, type: "triangle", duration: 0.22, gain: 0.045, when: 0.09 });
-      tone({ freq: 1319, type: "sine", duration: 0.28, gain: 0.03, when: 0.18 });
     },
     higher() {
       tone({ freq: 392, type: "sine", duration: 0.12, gain: 0.07 });
@@ -355,15 +486,9 @@
       tone({ freq: 120, type: "sine", duration: 0.14, gain: 0.07, slideTo: 80 });
       noiseBurst({ duration: 0.06, gain: 0.03, filterFreq: 220 });
     },
-    tension() {
-      noiseBurst({ duration: 0.04, gain: 0.035, filterFreq: 2400 });
-      tone({ freq: 980, type: "square", duration: 0.03, gain: 0.02 });
-    },
     tick() {
       tone({ freq: 760, type: "triangle", duration: 0.04, gain: 0.035 });
     },
-
-    /* ---- Defuse mode ---- */
     defuseWin() {
       // Ascending major arpeggio fanfare (C–E–G–C)
       const arpeggio = [523.25, 659.25, 783.99, 1046.5];
@@ -399,22 +524,15 @@
         slideFilterTo: 280,
       });
       tone({ freq: 420, type: "sawtooth", duration: 0.2, gain: 0.028, when: 0.02, slideTo: 90 });
-      // Gentle playful pop
       playGentlePop({ when: 0.2, punch: 0.95 });
-      // Short descending two-note "uh-oh"
       tone({ freq: 349, type: "triangle", duration: 0.16, gain: 0.06, when: 0.36 });
       tone({ freq: 262, type: "triangle", duration: 0.28, gain: 0.055, when: 0.5 });
     },
-
-    /* ---- Pass the bomb ---- */
     passPlayerLose() {
-      // Brief fuse spark crackle
       noiseBurst({ duration: 0.045, gain: 0.045, when: 0, filterFreq: 3200, q: 1.4 });
       noiseBurst({ duration: 0.035, gain: 0.04, when: 0.04, filterFreq: 2600, q: 1.1 });
       tone({ freq: 1100, type: "square", duration: 0.03, gain: 0.018, when: 0.02 });
-      // Playful pop
       playGentlePop({ when: 0.1, punch: 1 });
-      // Lighthearted descending minor "wah-wah"
       tone({
         freq: 311,
         type: "triangle",
@@ -435,7 +553,6 @@
       });
     },
     passDealerWin() {
-      // Pop immediately, then upbeat celebratory chime flourish (distinct from player loss)
       playGentlePop({ when: 0, punch: 1.05 });
       const flourish = [784, 988, 1175, 1568];
       flourish.forEach((f, i) => {
@@ -450,25 +567,59 @@
       tone({ freq: 2093, type: "sine", duration: 0.35, gain: 0.03, when: 0.42 });
       noiseBurst({ duration: 0.07, gain: 0.022, when: 0.2, filterFreq: 3800 });
     },
-
-    /* ---- Trigger the bomb ---- */
     triggerBoom() {
-      // Punchy hall-friendly party pop
       tone({ freq: 90, type: "sine", duration: 0.1, gain: 0.08, when: 0, slideTo: 55, attack: 0.005 });
       playGentlePop({ when: 0.02, punch: 1.35 });
       noiseBurst({ duration: 0.12, gain: 0.07, when: 0.03, filterFreq: 700, filterType: "bandpass", q: 0.6 });
-      // Dramatic yet fun 3-note reveal sting
       playRevealSting({ when: 0.2 });
     },
-    triggerTimeoutBoom() {
-      // Urgent short double-beep alarm
+    timeoutBoom() {
+      // Urgent short double-beep alarm into party pop + reveal sting
       tone({ freq: 920, type: "square", duration: 0.08, gain: 0.055, when: 0, attack: 0.005 });
       tone({ freq: 920, type: "square", duration: 0.08, gain: 0.055, when: 0.12, attack: 0.005 });
-      // Straight into party pop + reveal sting
       tone({ freq: 90, type: "sine", duration: 0.1, gain: 0.075, when: 0.26, slideTo: 55, attack: 0.005 });
       playGentlePop({ when: 0.28, punch: 1.3 });
       noiseBurst({ duration: 0.11, gain: 0.065, when: 0.29, filterFreq: 700, q: 0.6 });
       playRevealSting({ when: 0.46 });
+    },
+  };
+
+  const SFX = {
+    tap() {
+      playWithFallback("tap", Synth.tap, { restart: true });
+    },
+    /** Soft confirmation when host switches Muted → Sound On (synth only). */
+    unmuteConfirm() {
+      tone({ freq: 659, type: "sine", duration: 0.14, gain: 0.055, attack: 0.01 });
+      tone({ freq: 988, type: "triangle", duration: 0.22, gain: 0.045, when: 0.09 });
+      tone({ freq: 1319, type: "sine", duration: 0.28, gain: 0.03, when: 0.18 });
+    },
+    higher() {
+      playWithFallback("higher", Synth.higher);
+    },
+    lower() {
+      playWithFallback("lower", Synth.lower);
+    },
+    invalid() {
+      playWithFallback("invalid", Synth.invalid);
+    },
+    tension() {
+      noiseBurst({ duration: 0.04, gain: 0.035, filterFreq: 2400 });
+      tone({ freq: 980, type: "square", duration: 0.03, gain: 0.02 });
+    },
+    tick() {
+      playWithFallback("tick", Synth.tick, { restart: true });
+    },
+    defuseWin({ synth = "defuseWin" } = {}) {
+      const fallback = Synth[synth] || Synth.defuseWin;
+      playWithFallback("defuseWin", fallback);
+    },
+    boom({ synth = "defuseLose" } = {}) {
+      const fallback = Synth[synth] || Synth.defuseLose;
+      playWithFallback("boom", fallback);
+    },
+    timeoutBoom() {
+      playWithFallback("timeoutBoom", Synth.timeoutBoom);
     },
   };
 
@@ -938,6 +1089,7 @@
         if (state.ended || state.view !== "game") return;
         if (ev.detail > 1 || callLocked()) return;
         if (isDealerTurn()) return;
+        unlockAudio();
         const y = window.scrollY;
         state.input = String(n);
         renderInput();
@@ -1278,14 +1430,14 @@
     renderInput();
 
     if (state.settings.mode === "defuse") {
-      SFX.invalid();
       const dead = burnFuse();
       appendHistory("⏱", "時間到 Time's up", "");
       if (dead) {
         setFeedback("引線燒盡", "Fuse burned out", "invalid");
-        endGame({ win: false });
+        endGame({ win: false, reason: "timeout" });
         return;
       }
+      SFX.invalid();
       setFeedback("時間到", "Time's up — fuse burns", "invalid");
       startGuessTimer();
       return;
@@ -1607,6 +1759,7 @@
   function init() {
     buildFairyLights();
     buildSnow();
+    preloadMp3s();
     setMuteUI();
     updateLobbyVisibility();
     showView("lobby");
