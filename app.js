@@ -1004,8 +1004,8 @@
         els.endEyebrow.textContent = "拆彈成功！ Defused!";
         els.endTitle.textContent = "拆彈成功！ Defused!";
       } else {
-        els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
-        els.endTitle.textContent = "中招！炸彈爆咗！ Boom!";
+        els.endEyebrow.textContent = "引線燒晒 Fuse gone";
+        els.endTitle.textContent = "引線燒晒！下次再嚟 Soft pop — try again";
       }
       els.endStreakItem.hidden = false;
       els.endLoserItem.hidden = true;
@@ -1061,7 +1061,7 @@
     if (state.settings.mode === "trigger") {
       // Open party: timer out = current caller triggers the bomb.
       appendHistory("⏱", "時間到 · 引爆 Time's up · Boom", "");
-      setFeedback("中招！炸彈爆咗！", "Boom!", "invalid");
+      setFeedback("時間到！炸彈爆咗！", "Time's up · Boom!", "invalid");
       endGame({ win: false, reason: "timeout" });
       return;
     }
