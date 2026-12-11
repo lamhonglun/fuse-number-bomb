@@ -178,7 +178,7 @@
             <span class="btn-zh">引線 Fuse</span>
             <span class="fuse-preview" id="fusePreview"></span>
           </legend>
-          <div class="seg" role="radiogroup" aria-label="引線 Fuse">
+          <div class="seg wrap" role="radiogroup" aria-label="引線 Fuse">
             <label class="seg-opt">
               <input type="radio" name="fuse" value="standard" checked />
               <span><em>標準</em> Standard</span>
@@ -191,8 +191,19 @@
               <input type="radio" name="fuse" value="none" />
               <span><em>不需要引線</em> No fuse</span>
             </label>
+            <label class="seg-opt">
+              <input type="radio" name="fuse" value="custom" />
+              <span><em>自訂</em> Custom</span>
+            </label>
           </div>
           <p class="hint fuse-hint" id="fuseHint">標準引線 = 最佳二分搜尋次數 · Standard uses optimal binary-search guesses</p>
+          <div class="fuse-custom" id="fuseCustom" hidden>
+            <label class="fuse-value-label">
+              <span class="lbl"><em>次數</em> Count</span>
+              <input type="number" id="customFuse" min="1" max="99" step="1" value="6" inputmode="numeric" />
+            </label>
+            <p class="hint" id="customFuseHint">整數 1–99 · Whole numbers 1–99</p>
+          </div>
         </fieldset>
 
         <fieldset class="field-block">

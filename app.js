@@ -7,6 +7,9 @@
   const TIMER_MIN_MINUTES = 1;
   const TIMER_MAX_MINUTES = 10;
   const TIMER_URGENT_SECONDS = 5;
+  const CUSTOM_FUSE_MIN = 1;
+  const CUSTOM_FUSE_MAX = 99;
+  const FUSE_DOT_DISPLAY_MAX = 12;
   const QUICK_PILL_THRESHOLD = 11;
   const MAX_CUSTOM_BOUND = 1_000_000_000;
   const CALL_LOCK_MS = 400;
@@ -32,6 +35,9 @@
     fuseBlock: document.getElementById("fuseBlock"),
     fusePreview: document.getElementById("fusePreview"),
     fuseHint: document.getElementById("fuseHint"),
+    fuseCustom: document.getElementById("fuseCustom"),
+    customFuse: document.getElementById("customFuse"),
+    customFuseHint: document.getElementById("customFuseHint"),
     timerCustom: document.getElementById("timerCustom"),
     timerValue: document.getElementById("timerValue"),
     timerHint: document.getElementById("timerHint"),
@@ -373,10 +379,57 @@
     }
   }
 
-  function fuseForSettings(min, max, fuseMode) {
+  function parseCustomFuseValue() {
+    const raw = String(els.customFuse.value ?? "").trim();
+    if (raw === "") return { raw, value: NaN, blank: true };
+    return { raw, value: Number(raw), blank: false };
+  }
+
+  function validateCustomFuse(value, { blank = false } = {}) {
+    if (blank || value === "" || value == null || Number.isNaN(value)) {
+      return "請輸入 1–99 的整數 Enter a whole number from 1–99";
+    }
+    if (!Number.isInteger(value)) {
+      return "請輸入整數 Enter a whole number";
+    }
+    if (value < CUSTOM_FUSE_MIN || value > CUSTOM_FUSE_MAX) {
+      return `引線須為 ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX} · Fuse must be ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX}`;
+    }
+    return null;
+  }
+
+  function fuseForSettings(min, max, fuseMode, customCount) {
     if (fuseMode === "none") return null;
     if (fuseMode === "short") return shortFuse(min, max);
+    if (fuseMode === "custom") return customCount;
     return standardFuse(min, max);
+  }
+
+  function syncCustomFuseDefault() {
+    const range = parseRangeSettings();
+    if (!Number.isFinite(range.min) || !Number.isFinite(range.max) || range.max <= range.min) {
+      return;
+    }
+    els.customFuse.value = String(standardFuse(range.min, range.max));
+  }
+
+  function updateCustomFuseHint() {
+    const fuseMode = selectedValue("fuse");
+    if (fuseMode !== "custom") {
+      els.customFuseHint.textContent = `整數 ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX} · Whole numbers ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX}`;
+      els.customFuseHint.classList.remove("is-error");
+      return null;
+    }
+    const parsed = parseCustomFuseValue();
+    const err = validateCustomFuse(parsed.value, { blank: parsed.blank });
+    if (err) {
+      els.customFuseHint.textContent = err;
+      els.customFuseHint.classList.add("is-error");
+    } else {
+      els.customFuseHint.textContent = `整數 ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX} · Whole numbers ${CUSTOM_FUSE_MIN}–${CUSTOM_FUSE_MAX}`;
+      els.customFuseHint.classList.remove("is-error");
+    }
+    return err;
   }
 
   function updateFusePreview() {
@@ -396,6 +449,13 @@
       els.fusePreview.textContent = "· 無限 Unlimited";
     } else if (fuseMode === "short") {
       els.fusePreview.textContent = `· ${shortFuse(range.min, range.max)} 次 guesses`;
+    } else if (fuseMode === "custom") {
+      const parsed = parseCustomFuseValue();
+      if (parsed.blank || !Number.isInteger(parsed.value)) {
+        els.fusePreview.textContent = "· —";
+      } else {
+        els.fusePreview.textContent = `· ${parsed.value} 次 guesses`;
+      }
     } else {
       els.fusePreview.textContent = `· ${std} 次 guesses`;
     }
@@ -407,11 +467,14 @@
     const range = selectedValue("range");
     const timerOn = selectedValue("timer") === "on";
     const fuseMode = selectedValue("fuse");
+    const fuseCustomOn = mode === "defuse" && fuseMode === "custom";
     els.passOptions.hidden = mode !== "pass";
     els.fuseBlock.hidden = mode !== "defuse";
     if (els.fuseHint) {
       els.fuseHint.hidden = mode !== "defuse" || fuseMode !== "standard";
     }
+    els.fuseCustom.hidden = !fuseCustomOn;
+    els.customFuse.disabled = !fuseCustomOn;
     const customOn = range === "custom";
     els.customRange.hidden = !customOn;
     els.customMin.disabled = !customOn;
@@ -428,6 +491,7 @@
       }
     }
     updateFusePreview();
+    updateCustomFuseHint();
     updateTimerHint();
   }
 
@@ -547,6 +611,14 @@
       dot.className = "fuse-dot unlimited";
       dot.textContent = "無限引線 No fuse";
       els.fuseDots.appendChild(dot);
+      return;
+    }
+    if (state.fuseMax > FUSE_DOT_DISPLAY_MAX) {
+      const badge = document.createElement("span");
+      const spent = state.fuseLeft <= 0;
+      badge.className = "fuse-dot count-badge" + (spent ? " spent" : "");
+      badge.textContent = `剩餘引線 ${state.fuseLeft} / ${state.fuseMax}`;
+      els.fuseDots.appendChild(badge);
       return;
     }
     for (let i = 0; i < state.fuseMax; i++) {
@@ -750,6 +822,13 @@
     }
 
     const fuseMode = selectedValue("fuse") || "standard";
+    let customFuseCount = null;
+    if (mode === "defuse" && fuseMode === "custom") {
+      const parsed = parseCustomFuseValue();
+      const fuseError = validateCustomFuse(parsed.value, { blank: parsed.blank });
+      if (fuseError) return { error: fuseError };
+      customFuseCount = parsed.value;
+    }
     const timer = parseTimerSettings();
     const timerError = validateTimerSettings(timer);
     if (timerError) return { error: timerError };
@@ -758,7 +837,8 @@
     let p2 = (els.player2Name.value || "玩家二 P2").trim() || "玩家二 P2";
     if (mode === "pass" && opponent === "dealer") p2 = "莊家 Dealer";
 
-    const fuseMax = mode === "defuse" ? fuseForSettings(range.min, range.max, fuseMode) : null;
+    const fuseMax =
+      mode === "defuse" ? fuseForSettings(range.min, range.max, fuseMode, customFuseCount) : null;
     const timerSeconds = timerDurationSeconds(timer);
 
     return {
@@ -770,6 +850,7 @@
         max: range.max,
         fuseMode,
         fuseMax,
+        customFuseCount,
         timer: timer.enabled,
         timerSeconds,
         timerUnit: timer.unit,
@@ -1114,13 +1195,27 @@
       )
       .forEach((el) => {
         el.addEventListener("change", () => {
+          if (el.name === "fuse" && el.value === "custom" && el.checked) {
+            syncCustomFuseDefault();
+          }
           updateLobbyVisibility();
           els.lobbyError.hidden = true;
         });
       });
 
-    els.customMin.addEventListener("input", updateFusePreview);
-    els.customMax.addEventListener("input", updateFusePreview);
+    els.customMin.addEventListener("input", () => {
+      updateFusePreview();
+      updateCustomFuseHint();
+    });
+    els.customMax.addEventListener("input", () => {
+      updateFusePreview();
+      updateCustomFuseHint();
+    });
+    els.customFuse.addEventListener("input", () => {
+      updateFusePreview();
+      updateCustomFuseHint();
+      els.lobbyError.hidden = true;
+    });
     els.timerValue.addEventListener("input", () => {
       updateTimerHint();
       els.lobbyError.hidden = true;
@@ -1129,6 +1224,7 @@
     els.lobbyForm.addEventListener("submit", (e) => {
       e.preventDefault();
       ensureAudio();
+      updateCustomFuseHint();
       updateTimerHint();
       const result = collectSettings();
       if (result.error) {
