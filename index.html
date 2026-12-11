@@ -19,12 +19,12 @@
         <span class="brand-zh">FUSE 數字炸彈</span>
         <span class="brand-en">Christmas Hall Edition</span>
       </h1>
-      <p class="status-chip" id="statusChip" aria-live="polite">大廳 Lobby</p>
+      <p class="status-chip" id="statusChip" aria-live="polite">主頁 Home</p>
     </div>
     <div class="topbar-right">
-      <button type="button" class="btn btn-ghost" id="btnHall" title="回大廳 Hall">
-        <span class="btn-zh">回大廳</span>
-        <span class="btn-en">Hall</span>
+      <button type="button" class="btn btn-ghost" id="btnHall" title="返回主頁 Home">
+        <span class="btn-zh">返回主頁</span>
+        <span class="btn-en">Home</span>
       </button>
       <button type="button" class="btn btn-ghost" id="btnFullscreen" title="全螢幕 Fullscreen">
         <span class="btn-zh">全螢幕</span>
@@ -46,7 +46,7 @@
 
   <main class="stage">
     <!-- LOBBY -->
-    <section class="panel lobby" id="lobbyView" aria-label="大廳 Lobby">
+    <section class="panel lobby" id="lobbyView" aria-label="主頁 Home">
       <div class="lobby-hero">
         <div class="ornament-stage lobby-ornament" aria-hidden="true">
           <svg class="wreath-bomb" viewBox="0 0 240 260" role="img">
@@ -83,23 +83,23 @@
         </div>
         <div class="lobby-copy">
           <p class="eyebrow">派對遊戲 Party Game</p>
-          <h2>點燃引線，猜中數字<br /><span>Light the fuse &amp; call the number</span></h2>
+          <h2>點燃引線，準備開玩！<br /><span>Light the fuse &amp; call the number</span></h2>
           <p class="lede">大堂投影與手機皆可 · Hall projector &amp; mobile ready</p>
         </div>
       </div>
 
       <details class="rules accordion">
         <summary>
-          <span class="btn-zh">怎樣玩</span>
-          <span class="btn-en">How it plays</span>
+          <span class="btn-zh">遊戲玩法</span>
+          <span class="btn-en">How to play</span>
         </summary>
         <div class="rules-body">
           <ol>
-            <li><strong>拆彈 Defuse</strong>：在引線燒完前猜中隱藏數字。每次錯誤會燒掉一截引線，並得到「更高 Higher」或「更低 Lower」提示。<br />Guess the secret before the fuse runs out. Wrong calls burn a fuse segment and reveal Higher / Lower.</li>
-            <li><strong>傳炸彈 Pass the bomb</strong>：兩人或對戰莊家輪流叫號；誰叫中隱藏數字就輸了。莊家 AI 不知道答案，永遠猜現時範圍的中點。<br />Take turns on one device. Whoever hits the secret loses. Dealer AI never knows the secret and always picks the live-window midpoint.</li>
-            <li><strong>觸發炸彈 Trigger the bomb</strong>：開放式派對模式——不限人數、不用輸入名字、也沒有引線。房間裡的人輪流叫號；安全叫號會縮窄「現時範圍 Live window」並累加「已安全 Safe calls」。誰叫中隱藏數字（或限時輸入倒數歸零）就引爆炸彈。<br />Open party play: any number of players share one screen — no names, no fuse. Safe calls shrink the live window and raise the safe-calls count. Whoever hits the secret (or lets the per-guess timer run out) triggers the bomb and loses.</li>
-            <li>只接受範圍內整數；空白或越界不會燒引線、也不換手、也不引爆。<br />Blank / non-integer / out-of-range calls are blocked gently — no fuse burn, no turn advance, no boom.</li>
-            <li>剩 11 個或以內時，可直接點選「可以直接點 Tap a number」快捷按鈕。<br />When ≤11 numbers remain, tap any remaining number from the quick pills.</li>
+            <li><strong>拆彈模式 Defuse</strong>：在引線燒完前估中隱藏數字。每次估錯會燒掉一格引線，並提示答案「再大啲 Higher」定「再細啲 Lower」。<br />Guess the secret before the fuse runs out. Wrong calls burn a fuse segment and reveal Higher / Lower.</li>
+            <li><strong>傳炸彈 Pass the bomb</strong>：兩人輪流或對戰莊家估數字，邊個估中隱藏數字就輸。莊家 AI 唔知答案，每次都會揀目前範圍嘅中間數。<br />Take turns on one device. Whoever hits the secret loses. Dealer AI never knows the secret and always picks the live-window midpoint.</li>
+            <li><strong>中招就輸 Trigger the bomb</strong>：派對大混戰模式——不限人數、免入名字、亦無引線限制。大家輪流報數，安全過關會縮窄範圍；邊個估中隱藏數字（或倒數歸零）即刻引爆炸彈！<br />Open party play: any number of players share one screen — no names, no fuse. Safe calls shrink the live window and raise the safe-calls count. Whoever hits the secret (or lets the per-guess timer run out) triggers the bomb and loses.</li>
+            <li>只接受目前範圍內的整數；空白或超出範圍不會扣引線、不會換人，亦不會引爆。<br />Blank / non-integer / out-of-range calls are blocked gently — no fuse burn, no turn advance, no boom.</li>
+            <li>剩餘 11 個數字或以下時，上方會出現「直接揀數字 Tap a number」快捷掣，一按即出數。<br />When ≤11 numbers remain, tap any remaining number from the quick pills.</li>
           </ol>
         </div>
       </details>
@@ -112,7 +112,7 @@
           <div class="seg" role="radiogroup" aria-label="模式 Mode">
             <label class="seg-opt">
               <input type="radio" name="mode" value="defuse" checked />
-              <span><em>拆彈</em> Defuse</span>
+              <span><em>拆彈模式</em> Defuse</span>
             </label>
             <label class="seg-opt">
               <input type="radio" name="mode" value="pass" />
@@ -120,7 +120,7 @@
             </label>
             <label class="seg-opt">
               <input type="radio" name="mode" value="trigger" />
-              <span><em>觸發炸彈</em> Trigger the bomb</span>
+              <span><em>中招就輸</em> Trigger the bomb</span>
             </label>
           </div>
         </fieldset>
@@ -190,18 +190,18 @@
             </label>
             <label class="seg-opt">
               <input type="radio" name="fuse" value="short" />
-              <span><em>短引線</em> Short</span>
+              <span><em>極速短引線</em> Short</span>
             </label>
             <label class="seg-opt">
               <input type="radio" name="fuse" value="none" />
-              <span><em>不需要引線</em> No fuse</span>
+              <span><em>無限次</em> No fuse</span>
             </label>
             <label class="seg-opt">
               <input type="radio" name="fuse" value="custom" />
               <span><em>自訂</em> Custom</span>
             </label>
           </div>
-          <p class="hint fuse-hint" id="fuseHint">標準引線 = 最佳二分搜尋次數 · Standard uses optimal binary-search guesses</p>
+          <p class="hint fuse-hint" id="fuseHint">標準引線按二分法最佳次數計算 · Standard uses optimal binary-search guesses</p>
           <div class="fuse-custom" id="fuseCustom" hidden>
             <label class="fuse-value-label">
               <span class="lbl"><em>次數</em> Count</span>
@@ -213,21 +213,21 @@
 
         <fieldset class="field-block">
           <legend>
-            <span class="btn-zh">每猜限時 Per-guess timer</span>
+            <span class="btn-zh">每輪限時 Per-guess timer</span>
           </legend>
-          <div class="seg" role="radiogroup" aria-label="每猜限時 Per-guess timer">
+          <div class="seg" role="radiogroup" aria-label="每輪限時 Per-guess timer">
             <label class="seg-opt">
               <input type="radio" name="timer" value="off" checked />
               <span><em>不限時</em> Off</span>
             </label>
             <label class="seg-opt">
               <input type="radio" name="timer" value="on" />
-              <span><em>限時輸入</em> On</span>
+              <span><em>開啟限時</em> On</span>
             </label>
           </div>
           <div class="timer-custom" id="timerCustom" hidden>
             <label class="timer-value-label">
-              <span class="lbl"><em>時長</em> Duration</span>
+              <span class="lbl"><em>時間</em> Duration</span>
               <input type="number" id="timerValue" min="1" step="1" value="15" inputmode="numeric" />
             </label>
             <div class="seg timer-unit-seg" role="radiogroup" aria-label="單位 Unit">
@@ -247,7 +247,7 @@
         <p class="form-error" id="lobbyError" role="alert" hidden></p>
 
         <button type="submit" class="btn btn-primary btn-cta" id="btnLight">
-          <span class="btn-zh">點燃引線</span>
+          <span class="btn-zh">開始遊戲</span>
           <span class="btn-en">Light the fuse</span>
         </button>
       </form>
@@ -303,20 +303,20 @@
           </div>
 
           <div class="history">
-            <h3><em>呼叫紀錄</em> Calls</h3>
+            <h3><em>已估紀錄</em> Calls</h3>
             <ul id="callHistory" class="call-list"></ul>
           </div>
         </div>
 
         <div class="col-right">
           <div class="feedback-banner" id="feedbackBanner" aria-live="polite">
-            <span class="feedback-zh">準備好了 Ready</span>
-            <span class="feedback-en">點燃後開始猜 Start guessing</span>
+            <span class="feedback-zh">準備好未？</span>
+            <span class="feedback-en">開始估數字 Start guessing</span>
           </div>
 
           <div class="live-window">
             <div class="live-meta">
-              <span><em>現時範圍</em> Live window</span>
+              <span><em>目前範圍</em> Live window</span>
               <strong id="liveRange">1 – 100</strong>
             </div>
             <div class="range-bar" aria-hidden="true">
@@ -325,18 +325,18 @@
               </div>
             </div>
             <div class="stats-row">
-              <span id="remainCount"><em>剩</em> 100 <em>個</em></span>
-              <span id="callCount"><em>已叫</em> 0 <em>次</em></span>
+              <span id="remainCount"><em>仲有</em> 100 <em>個</em></span>
+              <span id="callCount"><em>已估</em> 0 <em>次</em></span>
             </div>
           </div>
 
           <div class="input-panel">
-            <div class="input-label"><em>撳數字</em> Tap digits</div>
+            <div class="input-label"><em>輸入數字</em> Tap digits</div>
             <div class="input-display" id="inputDisplay" aria-live="polite">—</div>
             <p class="input-hint" id="inputHint" role="status"></p>
 
             <div class="quick-pills" id="quickPills" hidden>
-              <div class="quick-label"><em>可以直接點</em> Tap a number</div>
+              <div class="quick-label"><em>直接揀數字</em> Tap a number</div>
               <div class="pill-row" id="pillRow"></div>
             </div>
 
@@ -356,7 +356,7 @@
               </button>
               <button type="button" class="key" data-key="0">0</button>
               <button type="button" class="key key-call" data-key="call">
-                <span class="btn-zh">叫這個</span>
+                <span class="btn-zh">確認估數</span>
                 <span class="btn-en">Call</span>
               </button>
             </div>
@@ -371,22 +371,22 @@
         <p class="end-eyebrow" id="endEyebrow"></p>
         <h2 id="endTitle"></h2>
         <p class="end-secret">
-          <span><em>答案</em> Secret</span>
+          <span><em>隱藏數字</em> Secret</span>
           <strong id="endSecret">—</strong>
         </p>
         <ul class="end-stats">
-          <li id="endCallsItem"><span id="endCallsLabel"><em>已叫</em> Calls</span><strong id="endCalls">0</strong></li>
-          <li id="endStreakItem"><span><em>連續拆彈</em> Defuse streak</span><strong id="endStreak">0</strong></li>
+          <li id="endCallsItem"><span id="endCallsLabel"><em>總共估咗</em> Calls</span><strong id="endCalls">0</strong></li>
+          <li id="endStreakItem"><span><em>連贏紀錄</em> Defuse streak</span><strong id="endStreak">0</strong></li>
           <li id="endLoserItem" hidden><span><em>引爆者</em> Triggered by</span><strong id="endLoser">—</strong></li>
         </ul>
         <div class="end-actions">
           <button type="button" class="btn btn-primary" id="btnReplay">
             <span class="btn-zh">再玩一局</span>
-            <span class="btn-en">Same rules</span>
+            <span class="btn-en">Play again</span>
           </button>
           <button type="button" class="btn btn-ghost" id="btnEndHall">
-            <span class="btn-zh">回大廳</span>
-            <span class="btn-en">Hall</span>
+            <span class="btn-zh">返回主頁</span>
+            <span class="btn-en">Home</span>
           </button>
         </div>
       </div>

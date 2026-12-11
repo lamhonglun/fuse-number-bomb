@@ -308,7 +308,7 @@
   function validateTimerSettings({ enabled, unit, value }) {
     if (!enabled) return null;
     if (!Number.isInteger(value)) {
-      return "請輸入整數時長 Enter a whole-number duration";
+      return "請輸入整數時間 Enter a whole-number duration";
     }
     if (unit === "minutes") {
       if (value < TIMER_MIN_MINUTES || value > TIMER_MAX_MINUTES) {
@@ -502,32 +502,33 @@
   function setMuteUI() {
     els.btnMute.classList.toggle("is-active", state.muted);
     els.btnMute.setAttribute("aria-pressed", String(state.muted));
-    els.btnMute.querySelector(".btn-zh").textContent = state.muted ? "靜音" : "有聲";
-    els.btnMute.querySelector(".btn-en").textContent = state.muted ? "Muted" : "Sound";
+    els.btnMute.title = state.muted ? "靜音 Muted" : "音效開啟 Sound On";
+    els.btnMute.querySelector(".btn-zh").textContent = state.muted ? "靜音" : "音效開啟";
+    els.btnMute.querySelector(".btn-en").textContent = state.muted ? "Muted" : "Sound On";
   }
 
   function modeLabel(mode) {
-    if (mode === "defuse") return "拆彈 Defuse";
+    if (mode === "defuse") return "拆彈模式 Defuse";
     if (mode === "pass") return "傳炸彈 Pass";
-    if (mode === "trigger") return "觸發炸彈 Trigger";
+    if (mode === "trigger") return "中招就輸 Trigger";
     return mode || "";
   }
 
   function updateStatusChip() {
     if (state.view === "lobby") {
-      els.statusChip.textContent = "大廳 Lobby";
+      els.statusChip.textContent = "主頁 Home";
       return;
     }
     const s = state.settings;
     if (!s) return;
     let extra = "";
     if (s.mode === "defuse") {
-      if (s.fuseMax == null) extra = " · 無限引線 No fuse";
+      if (s.fuseMax == null) extra = " · 無限次 No fuse";
       else extra = ` · 引線 Fuse ${state.fuseLeft ?? s.fuseMax}/${s.fuseMax}`;
     } else if (s.mode === "pass") {
       extra = ` · ${s.opponent === "dealer" ? "vs 莊家 Dealer" : "雙人 2P"}`;
     } else if (s.mode === "trigger") {
-      extra = ` · 已安全 Safe ${state.safeCalls}`;
+      extra = ` · 安全過關 Safe ${state.safeCalls}`;
     }
     els.statusChip.textContent = `${modeLabel(s.mode)} · ${s.rangeLabel}${extra}`;
   }
@@ -621,7 +622,7 @@
     if (state.fuseMax == null) {
       const dot = document.createElement("span");
       dot.className = "fuse-dot unlimited";
-      dot.textContent = "無限引線 No fuse";
+      dot.textContent = "無限次 No fuse";
       els.fuseDots.appendChild(dot);
       return;
     }
@@ -656,11 +657,11 @@
   function renderStats() {
     const remain = rangeSize(state.low, state.high);
     els.liveRange.textContent = `${state.low} – ${state.high}`;
-    els.remainCount.innerHTML = `<em>剩</em> ${remain} <em>個</em>`;
+    els.remainCount.innerHTML = `<em>仲有</em> ${remain} <em>個</em>`;
     if (state.settings?.mode === "trigger") {
-      els.callCount.innerHTML = `<em>已安全</em> Safe calls: ${state.safeCalls}`;
+      els.callCount.innerHTML = `<em>安全過關</em> Safe calls: ${state.safeCalls}`;
     } else {
-      els.callCount.innerHTML = `<em>已叫</em> ${state.calls} <em>次</em>`;
+      els.callCount.innerHTML = `<em>已估</em> ${state.calls} <em>次</em>`;
     }
     renderRangeBar();
   }
@@ -910,7 +911,7 @@
     els.keypad.classList.add("is-ready");
 
     showView("game");
-    setFeedback("準備好了", "開始猜吧 Start guessing");
+    setFeedback("準備好未？", "開始估數字 Start guessing");
     renderFuseDots();
     renderStats();
     renderInput();
@@ -994,39 +995,39 @@
     if (els.endCallsLabel) {
       els.endCallsLabel.innerHTML =
         s.mode === "trigger"
-          ? "<em>引爆前已安全</em> Safe calls before boom"
-          : "<em>已叫</em> Calls";
+          ? "<em>安全過關次數</em> Safe calls before boom"
+          : "<em>總共估咗</em> Calls";
     }
 
     if (s.mode === "defuse") {
       if (state.winner) {
-        els.endEyebrow.textContent = "拆彈成功 Defused";
-        els.endTitle.textContent = "聖誕禮物拆好了！ You saved Christmas!";
+        els.endEyebrow.textContent = "拆彈成功！ Defused!";
+        els.endTitle.textContent = "拆彈成功！ Defused!";
       } else {
-        els.endEyebrow.textContent = "引線燒盡 Fuse gone";
-        els.endTitle.textContent = "輕輕啵一聲… 下次再來 Soft pop — try again";
+        els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
+        els.endTitle.textContent = "中招！炸彈爆咗！ Boom!";
       }
       els.endStreakItem.hidden = false;
       els.endLoserItem.hidden = true;
       els.endStreak.textContent = String(state.streak);
       els.endCalls.textContent = String(state.calls);
     } else if (s.mode === "trigger") {
-      els.endEyebrow.textContent = "炸彈引爆！ Boom!";
+      els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
       if (state.endReason === "timeout") {
-        els.endTitle.textContent = "時間到 · 炸彈引爆！ Time's up · Boom!";
+        els.endTitle.textContent = "時間到！炸彈爆咗！ Time's up · Boom!";
       } else {
-        els.endTitle.textContent = "炸彈引爆！Boom!";
+        els.endTitle.textContent = "中招！炸彈爆咗！ Boom!";
       }
       els.endStreakItem.hidden = true;
       els.endLoserItem.hidden = true;
       // Calls made before the bomb went off = safe calls only.
       els.endCalls.textContent = String(state.safeCalls);
     } else {
-      els.endEyebrow.textContent = "炸彈響了 Bomb popped";
+      els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
       if (state.endReason === "timeout") {
-        els.endTitle.textContent = `${state.loserName || "—"} 時間到 · 輕輕啵一聲 Time's up · soft pop`;
+        els.endTitle.textContent = "時間到！炸彈爆咗！ Time's up · Boom!";
       } else {
-        els.endTitle.textContent = `${state.loserName || "—"} 叫中了 hit the number`;
+        els.endTitle.textContent = `${state.loserName || "—"} 中招！炸彈爆咗！ Boom!`;
       }
       els.endStreakItem.hidden = true;
       els.endLoserItem.hidden = false;
@@ -1060,7 +1061,7 @@
     if (state.settings.mode === "trigger") {
       // Open party: timer out = current caller triggers the bomb.
       appendHistory("⏱", "時間到 · 引爆 Time's up · Boom", "");
-      setFeedback("炸彈引爆！", "Boom!", "invalid");
+      setFeedback("中招！炸彈爆咗！", "Boom!", "invalid");
       endGame({ win: false, reason: "timeout" });
       return;
     }
@@ -1068,7 +1069,7 @@
     // Pass the bomb: timeout gently pops the bomb — current player loses.
     const who = currentPlayerName();
     appendHistory("⏱", "時間到 Time's up", who);
-    setFeedback("輕輕啵一聲", "Time's up — soft pop", "invalid");
+    setFeedback("時間到！炸彈爆咗！", "Time's up · Boom!", "invalid");
     endGame({ win: false, loserName: who, reason: "timeout" });
   }
 
@@ -1117,14 +1118,14 @@
         setFeedback("拆彈成功！", "Defused!", "higher");
         endGame({ win: true });
       } else if (state.settings.mode === "trigger") {
-        appendHistory(value, "炸彈引爆！ Boom!", who);
-        setFeedback("炸彈引爆！", "Boom!", "invalid");
+        appendHistory(value, "中招！炸彈爆咗！ Boom!", who);
+        setFeedback("中招！炸彈爆咗！", "Boom!", "invalid");
         renderStats();
         updateStatusChip();
         endGame({ win: false });
       } else {
-        appendHistory(value, "炸彈響了 Boom!", who);
-        setFeedback("輕輕啵一聲", "You hit the bomb", "invalid");
+        appendHistory(value, "中招！炸彈爆咗！ Boom!", who);
+        setFeedback("中招！炸彈爆咗！", "Boom!", "invalid");
         endGame({ win: false, loserName: who });
       }
       return;
@@ -1137,13 +1138,13 @@
 
     if (value < state.secret) {
       state.low = value + 1;
-      appendHistory(value, "更高 Higher", who);
-      setFeedback("更高", "Higher", "higher");
+      appendHistory(value, "再大啲 Higher", who);
+      setFeedback("再大啲", "Higher", "higher");
       SFX.higher();
     } else {
       state.high = value - 1;
-      appendHistory(value, "更低 Lower", who);
-      setFeedback("更低", "Lower", "lower");
+      appendHistory(value, "再細啲 Lower", who);
+      setFeedback("再細啲", "Lower", "lower");
       SFX.lower();
     }
 
@@ -1189,7 +1190,7 @@
       if (state.roundId !== dealerRound) return;
       if (!isDealerTurn() || state.ended || state.view !== "game") return;
       const guess = midpoint(state.low, state.high);
-      setFeedback("莊家叫號", `Dealer calls ${guess}`);
+      setFeedback("莊家估數", `Dealer calls ${guess}`);
       submitCall(guess);
     }, 750);
   }
