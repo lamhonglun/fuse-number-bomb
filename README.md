@@ -6,7 +6,8 @@ Single-page Christmas party number-guessing game. Static files only — deploy o
 
 - `index.html` — structure & bilingual UI
 - `styles.css` — Christmas Hall theme (projector + mobile)
-- `app.js` — game logic & Web Audio sound effects
+- `app.js` — game logic & sound effects (MP3 + Web Audio fallback)
+- `sounds/` — external MP3 cues for taps, higher/lower, invalid, tick, win, boom, timeout boom
 
 ## Play locally
 
@@ -30,4 +31,4 @@ Settings → Pages → Deploy from branch → `/` (root). Site serves `index.htm
 
 Optional **per-guess timer**: custom duration in seconds (3–600) or minutes (1–10). In Defuse, timeout burns one fuse; in Pass the bomb and Trigger the bomb, timeout pops the bomb for the current caller.
 
-Sound starts **muted** for hall projectors; unmute from the top bar (**音效開啟 Sound On**) — a soft confirmation chime verifies speaker volume. All SFX are synthesized with the Web Audio API (no audio files). Each mode has distinct end-of-round cues (Defuse fanfare / fizzle, Pass crackle–pop–wah vs dealer-win chime, Trigger party pop + reveal sting / timeout double-beep). Tapping **再玩一局** or **返回主頁** fades out any playing end SFX. AudioContext is unlocked on Sound On, start round, and keypad taps for iOS Safari.
+Sound starts **muted** for hall projectors; unmute from the top bar (**音效開啟 Sound On**) — a soft confirmation chime verifies speaker volume. Game events play MP3s from `./sounds/` (relative paths for GitHub Pages). If a file is missing or fails to load, the matching Web Audio synthesizer cue plays automatically. Clips preload at volume 1.0 and are primed on the first tap (Sound On or start round) for iOS Safari. Rapid keypad / quick-pill taps restart `tap.mp3` via `currentTime = 0`. Tapping **再玩一局** or **返回主頁** stops any playing end-of-round audio.
