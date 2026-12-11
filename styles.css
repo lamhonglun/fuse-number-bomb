@@ -480,12 +480,12 @@ input {
 
 .lobby-form {
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 
 .field-block {
   margin: 0;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border: 1px solid rgba(212, 175, 55, 0.22);
   border-radius: 14px;
   background: rgba(8, 24, 16, 0.35);
@@ -570,14 +570,14 @@ input {
 .name-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .custom-range label,
 .name-row label {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 .lbl {
@@ -587,7 +587,8 @@ input {
 
 .custom-range input,
 .name-row input,
-.timer-custom input {
+.timer-custom input,
+.fuse-custom input {
   width: 100%;
   border-radius: 12px;
   border: 1.5px solid rgba(212, 175, 55, 0.35);
@@ -612,12 +613,32 @@ input {
   margin-top: 6px;
 }
 
+.fuse-custom {
+  display: grid;
+  grid-template-columns: minmax(64px, 92px) 1fr;
+  gap: 4px 8px;
+  align-items: end;
+  margin-top: 4px;
+}
+
+.fuse-value-label {
+  display: grid;
+  gap: 2px;
+}
+
+.fuse-custom .hint {
+  grid-column: auto;
+  align-self: center;
+  margin: 0;
+  line-height: 1.3;
+}
+
 .timer-custom {
   display: grid;
-  grid-template-columns: minmax(88px, 120px) 1fr;
-  gap: 8px 10px;
+  grid-template-columns: minmax(80px, 110px) 1fr;
+  gap: 6px 8px;
   align-items: end;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .timer-value-label {
@@ -684,13 +705,21 @@ input {
   transform: scale(0.85);
 }
 
-.fuse-dot.unlimited {
+.fuse-dot.unlimited,
+.fuse-dot.count-badge {
   width: auto;
   height: auto;
   border-radius: 999px;
   padding: 4px 12px;
   font-size: 0.78rem;
   font-weight: 700;
+  color: var(--ink);
+}
+
+.fuse-dot.count-badge.spent {
+  opacity: 1;
+  transform: none;
+  background: linear-gradient(180deg, #c8d0c8, #8a968a);
   color: var(--ink);
 }
 
@@ -1264,42 +1293,52 @@ input {
   }
 
   .lobby-form {
-    gap: 6px;
+    gap: 5px;
   }
 
   .field-block {
-    padding: 6px 10px;
+    padding: 5px 9px;
   }
 
   .seg {
-    gap: 6px;
+    gap: 5px;
   }
 
   .seg-opt span {
-    padding: 0.35rem 0.7rem;
-    font-size: 0.92rem;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.9rem;
   }
 
   .custom-range,
   .name-row,
-  .timer-custom {
-    margin-top: 6px;
-    gap: 8px;
+  .timer-custom,
+  .fuse-custom {
+    margin-top: 3px;
+    gap: 5px 7px;
   }
 
   .custom-range input,
   .name-row input,
-  .timer-custom input {
-    padding: 0.45rem 0.65rem;
+  .timer-custom input,
+  .fuse-custom input {
+    padding: 0.35rem 0.55rem;
+  }
+
+  .lbl {
+    font-size: 0.75rem;
   }
 
   .hint,
   .fuse-hint {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
+  }
+
+  .fuse-custom {
+    grid-template-columns: minmax(56px, 80px) 1fr;
   }
 
   .btn-cta {
-    padding: 0.65rem 1rem;
+    padding: 0.55rem 0.9rem;
   }
 
   .play-ornament .wreath-bomb {
@@ -1318,19 +1357,52 @@ input {
 
 @media (max-height: 820px) and (min-width: 861px) {
   .lobby-ornament .wreath-bomb {
-    width: 84px;
+    width: 72px;
+  }
+
+  .lobby-hero {
+    margin-bottom: 2px;
+    gap: 8px;
+  }
+
+  .accordion {
+    margin-bottom: 4px;
+  }
+
+  .accordion summary {
+    padding: 6px 10px;
   }
 
   .lobby-form {
-    gap: 5px;
+    gap: 4px;
   }
 
   .field-block {
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
 
   .seg-opt span {
-    padding: 0.3rem 0.6rem;
+    padding: 0.26rem 0.55rem;
+    font-size: 0.86rem;
+  }
+
+  .custom-range,
+  .name-row,
+  .timer-custom,
+  .fuse-custom {
+    margin-top: 2px;
+    gap: 4px 6px;
+  }
+
+  .custom-range input,
+  .name-row input,
+  .timer-custom input,
+  .fuse-custom input {
+    padding: 0.3rem 0.5rem;
+  }
+
+  .btn-cta {
+    padding: 0.5rem 0.85rem;
   }
 }
 
