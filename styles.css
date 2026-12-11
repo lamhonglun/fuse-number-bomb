@@ -627,6 +627,7 @@ input {
 }
 
 .fuse-custom .hint {
+  grid-column: auto;
   align-self: center;
   margin: 0;
   line-height: 1.3;
