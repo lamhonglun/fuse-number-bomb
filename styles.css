@@ -534,15 +534,31 @@ input {
   border-radius: 999px;
   border: 1.5px solid rgba(212, 175, 55, 0.3);
   background: rgba(247, 240, 221, 0.06);
+  /* Snap text color (no color transition) so selected cream pills never
+     show light-on-cream / dark-on-dark mid-animation — same as Mode/Fuse. */
   color: var(--cream);
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-text-fill-color: var(--cream);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.seg-opt input:checked + span {
+.seg-opt span em {
+  color: inherit;
+  -webkit-text-fill-color: inherit;
+}
+
+.seg-opt input:checked + span,
+.seg-opt:has(input:checked) span {
   background: linear-gradient(180deg, var(--cream-btn), #e6d4a4);
   color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
   border-color: #b8941f;
   font-weight: 700;
+}
+
+.seg-opt input:checked + span em,
+.seg-opt:has(input:checked) span em {
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
 }
 
 .seg-opt input:focus-visible + span {
