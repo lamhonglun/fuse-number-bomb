@@ -1114,12 +1114,44 @@
   }
 
   function updateTensionVisual() {
-    const tense =
+    const fuseTense =
       state.settings?.mode === "defuse" &&
       state.fuseLeft != null &&
       state.fuseLeft <= 2 &&
       !state.ended;
-    els.ornamentStage.classList.toggle("is-tension", tense);
+    const timerTense =
+      !!state.timerEnabled &&
+      !state.ended &&
+      state.view === "game" &&
+      !els.timerWrap.hidden &&
+      state.timerLeft <= TIMER_URGENT_SECONDS &&
+      state.timerLeft > 0;
+    els.ornamentStage.classList.toggle("is-tension", fuseTense || timerTense);
+  }
+
+  function hideBombReveal() {
+    els.bombFace.hidden = true;
+    els.bombFace.setAttribute("aria-hidden", "true");
+    els.bombFace.textContent = "";
+  }
+
+  function showBombReveal(secret) {
+    els.bombFace.textContent = String(secret);
+    els.bombFace.hidden = false;
+    els.bombFace.setAttribute("aria-hidden", "false");
+  }
+
+  function wireBombPngFallbacks() {
+    document.querySelectorAll(".bomb-png").forEach((img) => {
+      const fallback = img.parentElement?.querySelector(".bomb-fallback");
+      if (!fallback) return;
+      const showFallback = () => {
+        img.hidden = true;
+        fallback.hidden = false;
+      };
+      img.addEventListener("error", showFallback);
+      if (img.complete && img.naturalWidth === 0) showFallback();
+    });
   }
 
   function startTensionLoop() {
@@ -1149,6 +1181,7 @@
   function clearGuessTimerDisplay() {
     stopGuessTimer();
     els.timerWrap.hidden = true;
+    updateTensionVisual();
     els.timerWrap.classList.remove("is-urgent");
     els.timerFill.style.width = "100%";
     els.timerText.textContent = formatTimerDisplay(state.timerSeconds || DEFAULT_TIMER_VALUE);
@@ -1164,6 +1197,7 @@
     if (isDealerTurn()) {
       els.timerWrap.hidden = true;
       els.timerWrap.classList.remove("is-urgent");
+      updateTensionVisual();
       return;
     }
     const duration = Math.max(1, state.timerSeconds || DEFAULT_TIMER_VALUE);
@@ -1172,6 +1206,7 @@
     els.timerText.textContent = formatTimerDisplay(state.timerLeft);
     els.timerFill.style.width = "100%";
     els.timerWrap.classList.toggle("is-urgent", state.timerLeft <= TIMER_URGENT_SECONDS);
+    updateTensionVisual();
 
     state.timerId = window.setInterval(() => {
       if (state.ended || state.view !== "game") {
@@ -1181,6 +1216,7 @@
       if (isDealerTurn()) {
         stopGuessTimer();
         els.timerWrap.hidden = true;
+        updateTensionVisual();
         return;
       }
       state.timerLeft -= 1;
@@ -1189,6 +1225,7 @@
       els.timerText.textContent = formatTimerDisplay(Math.max(0, state.timerLeft));
       if (state.timerLeft <= TIMER_URGENT_SECONDS && state.timerLeft > 0) {
         els.timerWrap.classList.add("is-urgent");
+        updateTensionVisual();
         SFX.tick();
       }
       if (state.timerLeft <= 0) {
@@ -1291,7 +1328,7 @@
 
     els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
     els.confetti.innerHTML = "";
-    els.bombFace.textContent = "?";
+    hideBombReveal();
     els.inputHint.textContent = "";
     els.keypad.classList.add("is-ready");
 
@@ -1342,7 +1379,7 @@
     state.winner = win;
     state.loserName = loserName;
     state.endReason = reason;
-    els.bombFace.textContent = String(state.secret);
+    showBombReveal(state.secret);
     els.ornamentStage.classList.remove("is-tension");
 
     playEndRoundSfx({ win, loserName, reason });
@@ -1611,6 +1648,7 @@
     state.ended = true;
     state.timerEnabled = false;
     els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
+    hideBombReveal();
     els.keypad.classList.remove("is-ready");
     showView("lobby");
     updateLobbyVisibility();
@@ -1759,6 +1797,8 @@
   function init() {
     buildFairyLights();
     buildSnow();
+    wireBombPngFallbacks();
+    hideBombReveal();
     preloadMp3s();
     setMuteUI();
     updateLobbyVisibility();
