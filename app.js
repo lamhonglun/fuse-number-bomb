@@ -140,7 +140,13 @@
 
   /* ========== Web Audio ========== */
   let audioCtx = null;
+  /** @type {Array<{ source: AudioScheduledSourceNode, gain: GainNode }>} */
+  const activeSfxNodes = [];
 
+  /**
+   * Create / resume AudioContext. Must be called synchronously inside a
+   * user gesture (tap) so iOS Safari unlocks playback.
+   */
   function ensureAudio() {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -148,12 +154,67 @@
       audioCtx = new Ctx();
     }
     if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
+      // Fire resume inside the gesture stack — do not await.
+      void audioCtx.resume();
     }
     return audioCtx;
   }
 
-  function tone({ freq = 440, type = "sine", duration = 0.12, gain = 0.08, when = 0, slideTo = null }) {
+  function unlockAudio() {
+    return ensureAudio();
+  }
+
+  function trackSfx(source, gain) {
+    const entry = { source, gain };
+    activeSfxNodes.push(entry);
+    source.addEventListener(
+      "ended",
+      () => {
+        const i = activeSfxNodes.indexOf(entry);
+        if (i >= 0) activeSfxNodes.splice(i, 1);
+      },
+      { once: true }
+    );
+  }
+
+  /** Fade out / stop any in-flight end-of-round (or other) SFX. */
+  function stopAllSfx(fadeMs = 70) {
+    if (!activeSfxNodes.length) return;
+    const ctx = audioCtx;
+    const now = ctx ? ctx.currentTime : 0;
+    const fade = Math.max(0.02, fadeMs / 1000);
+    const nodes = activeSfxNodes.splice(0, activeSfxNodes.length);
+    for (const { source, gain } of nodes) {
+      try {
+        if (ctx && gain) {
+          const cur = Math.max(gain.gain.value, 0.0001);
+          gain.gain.cancelScheduledValues(now);
+          gain.gain.setValueAtTime(cur, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+        }
+        if (source) {
+          try {
+            source.stop(ctx ? now + fade + 0.03 : 0);
+          } catch {
+            /* already stopped */
+          }
+        }
+      } catch {
+        /* ignore teardown races */
+      }
+    }
+  }
+
+  function tone({
+    freq = 440,
+    type = "sine",
+    duration = 0.12,
+    gain = 0.08,
+    when = 0,
+    slideTo = null,
+    attack = 0.015,
+    detune = 0,
+  }) {
     if (state.muted) return;
     const ctx = ensureAudio();
     if (!ctx) return;
@@ -162,47 +223,123 @@
     const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t0);
+    if (detune) osc.detune.setValueAtTime(detune, t0);
     if (slideTo != null) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + duration);
     }
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(attack, duration * 0.4));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     osc.connect(g);
     g.connect(ctx.destination);
+    trackSfx(osc, g);
     osc.start(t0);
-    osc.stop(t0 + duration + 0.02);
+    osc.stop(t0 + duration + 0.03);
   }
 
-  function noiseBurst({ duration = 0.05, gain = 0.04, when = 0, filterFreq = 1800 }) {
+  function noiseBurst({
+    duration = 0.05,
+    gain = 0.04,
+    when = 0,
+    filterFreq = 1800,
+    filterType = "bandpass",
+    q = 1.2,
+    slideFilterTo = null,
+  }) {
     if (state.muted) return;
     const ctx = ensureAudio();
     if (!ctx) return;
     const t0 = ctx.currentTime + when;
-    const len = Math.floor(ctx.sampleRate * duration);
+    const len = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = filterFreq;
-    filter.Q.value = 1.2;
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(filterFreq, t0);
+    filter.Q.value = q;
+    if (slideFilterTo != null) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, slideFilterTo), t0 + duration);
+    }
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
     src.connect(filter);
     filter.connect(g);
     g.connect(ctx.destination);
+    trackSfx(src, g);
     src.start(t0);
-    src.stop(t0 + duration + 0.01);
+    src.stop(t0 + duration + 0.02);
+  }
+
+  /** Soft cork / party pop 「輕輕啵一聲」 */
+  function playGentlePop({ when = 0, punch = 1 } = {}) {
+    const g = 0.05 * punch;
+    tone({ freq: 240, type: "sine", duration: 0.07, gain: g, when, slideTo: 95, attack: 0.008 });
+    noiseBurst({ duration: 0.085, gain: 0.05 * punch, when: when + 0.015, filterFreq: 950, q: 0.9 });
+    tone({
+      freq: 170,
+      type: "triangle",
+      duration: 0.14,
+      gain: 0.032 * punch,
+      when: when + 0.04,
+      slideTo: 68,
+    });
+  }
+
+  /** Dramatic-yet-fun 3-note reveal sting 「dun-dun-dunnn」 */
+  function playRevealSting({ when = 0 } = {}) {
+    tone({ freq: 196, type: "triangle", duration: 0.12, gain: 0.07, when });
+    tone({ freq: 196, type: "square", duration: 0.1, gain: 0.025, when, detune: -8 });
+    tone({ freq: 175, type: "triangle", duration: 0.12, gain: 0.075, when: when + 0.14 });
+    tone({ freq: 175, type: "square", duration: 0.1, gain: 0.028, when: when + 0.14, detune: 6 });
+    tone({ freq: 131, type: "triangle", duration: 0.42, gain: 0.09, when: when + 0.3, attack: 0.02 });
+    tone({ freq: 98, type: "sine", duration: 0.48, gain: 0.05, when: when + 0.3 });
+  }
+
+  function isDealerLoser(name) {
+    if (!name) return false;
+    if (state.settings?.opponent === "dealer" && state.players[1] && name === state.players[1]) {
+      return true;
+    }
+    return /莊家|Dealer/i.test(String(name));
+  }
+
+  function playEndRoundSfx({ win, loserName = null, reason = null }) {
+    if (state.muted) return;
+    unlockAudio();
+    const mode = state.settings?.mode;
+    if (mode === "defuse") {
+      if (win) SFX.defuseWin();
+      else SFX.defuseLose();
+      return;
+    }
+    if (mode === "pass") {
+      if (isDealerLoser(loserName)) SFX.passDealerWin();
+      else SFX.passPlayerLose();
+      return;
+    }
+    if (mode === "trigger") {
+      if (reason === "timeout") SFX.triggerTimeoutBoom();
+      else SFX.triggerBoom();
+      return;
+    }
+    if (win) SFX.defuseWin();
+    else SFX.defuseLose();
   }
 
   const SFX = {
     tap() {
       tone({ freq: 880, type: "triangle", duration: 0.05, gain: 0.05 });
       tone({ freq: 1320, type: "sine", duration: 0.04, gain: 0.025, when: 0.01 });
+    },
+    /** Soft confirmation when host switches Muted → Sound On. */
+    unmuteConfirm() {
+      tone({ freq: 659, type: "sine", duration: 0.14, gain: 0.055, attack: 0.01 });
+      tone({ freq: 988, type: "triangle", duration: 0.22, gain: 0.045, when: 0.09 });
+      tone({ freq: 1319, type: "sine", duration: 0.28, gain: 0.03, when: 0.18 });
     },
     higher() {
       tone({ freq: 392, type: "sine", duration: 0.12, gain: 0.07 });
@@ -225,18 +362,113 @@
     tick() {
       tone({ freq: 760, type: "triangle", duration: 0.04, gain: 0.035 });
     },
-    win() {
-      const notes = [523, 659, 784, 1046];
-      notes.forEach((f, i) => tone({ freq: f, type: "triangle", duration: 0.28, gain: 0.07, when: i * 0.08 }));
-      tone({ freq: 1568, type: "sine", duration: 0.35, gain: 0.04, when: 0.35 });
-      noiseBurst({ duration: 0.08, gain: 0.03, when: 0.1, filterFreq: 3200 });
-      noiseBurst({ duration: 0.06, gain: 0.025, when: 0.22, filterFreq: 4000 });
+
+    /* ---- Defuse mode ---- */
+    defuseWin() {
+      // Ascending major arpeggio fanfare (C–E–G–C)
+      const arpeggio = [523.25, 659.25, 783.99, 1046.5];
+      arpeggio.forEach((f, i) => {
+        tone({ freq: f, type: "triangle", duration: 0.26, gain: 0.072, when: i * 0.085 });
+        tone({ freq: f * 2, type: "sine", duration: 0.2, gain: 0.02, when: i * 0.085 + 0.02 });
+      });
+      // Shimmering Christmas bell / chime chord
+      const bellAt = 0.38;
+      const chord = [1046.5, 1318.5, 1568, 2093];
+      chord.forEach((f, i) => {
+        tone({
+          freq: f,
+          type: "sine",
+          duration: 0.55 + i * 0.05,
+          gain: 0.045 - i * 0.005,
+          when: bellAt + i * 0.03,
+          attack: 0.008,
+        });
+      });
+      noiseBurst({ duration: 0.1, gain: 0.028, when: bellAt + 0.02, filterFreq: 4200, q: 0.8 });
+      noiseBurst({ duration: 0.08, gain: 0.02, when: bellAt + 0.14, filterFreq: 5200, q: 0.7 });
     },
-    lose() {
-      // Gentle cork-pop 「輕輕啵一聲」
-      tone({ freq: 220, type: "sine", duration: 0.08, gain: 0.05, slideTo: 90 });
-      noiseBurst({ duration: 0.09, gain: 0.055, when: 0.02, filterFreq: 900 });
-      tone({ freq: 160, type: "triangle", duration: 0.16, gain: 0.035, when: 0.05, slideTo: 70 });
+    defuseLose() {
+      // Descending fuse fizzle
+      noiseBurst({
+        duration: 0.22,
+        gain: 0.05,
+        when: 0,
+        filterFreq: 2800,
+        filterType: "lowpass",
+        q: 0.7,
+        slideFilterTo: 280,
+      });
+      tone({ freq: 420, type: "sawtooth", duration: 0.2, gain: 0.028, when: 0.02, slideTo: 90 });
+      // Gentle playful pop
+      playGentlePop({ when: 0.2, punch: 0.95 });
+      // Short descending two-note "uh-oh"
+      tone({ freq: 349, type: "triangle", duration: 0.16, gain: 0.06, when: 0.36 });
+      tone({ freq: 262, type: "triangle", duration: 0.28, gain: 0.055, when: 0.5 });
+    },
+
+    /* ---- Pass the bomb ---- */
+    passPlayerLose() {
+      // Brief fuse spark crackle
+      noiseBurst({ duration: 0.045, gain: 0.045, when: 0, filterFreq: 3200, q: 1.4 });
+      noiseBurst({ duration: 0.035, gain: 0.04, when: 0.04, filterFreq: 2600, q: 1.1 });
+      tone({ freq: 1100, type: "square", duration: 0.03, gain: 0.018, when: 0.02 });
+      // Playful pop
+      playGentlePop({ when: 0.1, punch: 1 });
+      // Lighthearted descending minor "wah-wah"
+      tone({
+        freq: 311,
+        type: "triangle",
+        duration: 0.22,
+        gain: 0.06,
+        when: 0.28,
+        slideTo: 247,
+        attack: 0.03,
+      });
+      tone({
+        freq: 247,
+        type: "triangle",
+        duration: 0.32,
+        gain: 0.05,
+        when: 0.48,
+        slideTo: 196,
+        attack: 0.04,
+      });
+    },
+    passDealerWin() {
+      // Pop immediately, then upbeat celebratory chime flourish (distinct from player loss)
+      playGentlePop({ when: 0, punch: 1.05 });
+      const flourish = [784, 988, 1175, 1568];
+      flourish.forEach((f, i) => {
+        tone({
+          freq: f,
+          type: i % 2 ? "sine" : "triangle",
+          duration: 0.2 + i * 0.04,
+          gain: 0.055,
+          when: 0.12 + i * 0.07,
+        });
+      });
+      tone({ freq: 2093, type: "sine", duration: 0.35, gain: 0.03, when: 0.42 });
+      noiseBurst({ duration: 0.07, gain: 0.022, when: 0.2, filterFreq: 3800 });
+    },
+
+    /* ---- Trigger the bomb ---- */
+    triggerBoom() {
+      // Punchy hall-friendly party pop
+      tone({ freq: 90, type: "sine", duration: 0.1, gain: 0.08, when: 0, slideTo: 55, attack: 0.005 });
+      playGentlePop({ when: 0.02, punch: 1.35 });
+      noiseBurst({ duration: 0.12, gain: 0.07, when: 0.03, filterFreq: 700, filterType: "bandpass", q: 0.6 });
+      // Dramatic yet fun 3-note reveal sting
+      playRevealSting({ when: 0.2 });
+    },
+    triggerTimeoutBoom() {
+      // Urgent short double-beep alarm
+      tone({ freq: 920, type: "square", duration: 0.08, gain: 0.055, when: 0, attack: 0.005 });
+      tone({ freq: 920, type: "square", duration: 0.08, gain: 0.055, when: 0.12, attack: 0.005 });
+      // Straight into party pop + reveal sting
+      tone({ freq: 90, type: "sine", duration: 0.1, gain: 0.075, when: 0.26, slideTo: 55, attack: 0.005 });
+      playGentlePop({ when: 0.28, punch: 1.3 });
+      noiseBurst({ duration: 0.11, gain: 0.065, when: 0.29, filterFreq: 700, q: 0.6 });
+      playRevealSting({ when: 0.46 });
     },
   };
 
@@ -878,6 +1110,7 @@
   }
 
   function startGame(settings) {
+    stopAllSfx();
     clearTimers();
     clearPendingCallbacks();
     state.roundId += 1;
@@ -960,8 +1193,9 @@
     els.bombFace.textContent = String(state.secret);
     els.ornamentStage.classList.remove("is-tension");
 
+    playEndRoundSfx({ win, loserName, reason });
+
     if (win) {
-      SFX.win();
       els.ornamentStage.classList.add("is-win");
       burstConfetti();
       if (state.settings.mode === "defuse") {
@@ -969,7 +1203,6 @@
         localStorage.setItem("fuseChristmasStreak", String(state.streak));
       }
     } else {
-      SFX.lose();
       els.ornamentStage.classList.add("is-lose");
       if (state.settings.mode === "defuse") {
         state.streak = 0;
@@ -1218,6 +1451,7 @@
   }
 
   function goHall() {
+    stopAllSfx();
     clearTimers();
     clearPendingCallbacks();
     clearGuessTimerDisplay();
@@ -1231,6 +1465,7 @@
   }
 
   function replaySameRules() {
+    stopAllSfx();
     if (!state.settings) {
       goHall();
       return;
@@ -1286,7 +1521,7 @@
 
     els.lobbyForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      ensureAudio();
+      unlockAudio();
       updateCustomFuseHint();
       updateTimerHint();
       const result = collectSettings();
@@ -1301,27 +1536,30 @@
     });
 
     els.btnHall.addEventListener("click", () => {
-      ensureAudio();
+      unlockAudio();
       goHall();
     });
     els.btnEndHall.addEventListener("click", () => {
-      ensureAudio();
+      unlockAudio();
       goHall();
     });
     els.btnReplay.addEventListener("click", () => {
-      ensureAudio();
+      unlockAudio();
       replaySameRules();
     });
     els.btnFullscreen.addEventListener("click", () => {
-      ensureAudio();
+      unlockAudio();
       toggleFullscreen();
     });
     els.btnMute.addEventListener("click", () => {
+      // Unlock/resume synchronously in the tap handler (iOS Safari).
+      unlockAudio();
       state.muted = !state.muted;
       setMuteUI();
-      if (!state.muted) {
-        ensureAudio();
-        SFX.tap();
+      if (state.muted) {
+        stopAllSfx();
+      } else {
+        SFX.unmuteConfirm();
       }
     });
 
@@ -1335,7 +1573,7 @@
     els.keypad.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-key]");
       if (!btn) return;
-      ensureAudio();
+      unlockAudio();
       const y = window.scrollY;
       handleKeypad(btn.getAttribute("data-key"));
       window.scrollTo(0, y);
