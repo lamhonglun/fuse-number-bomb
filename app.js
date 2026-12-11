@@ -3,6 +3,8 @@
 
   const GUESS_TIMER_SECONDS = 12;
   const QUICK_PILL_THRESHOLD = 11;
+  const MAX_CUSTOM_BOUND = 1_000_000_000;
+  const CALL_LOCK_MS = 400;
 
   const els = {
     statusChip: document.getElementById("statusChip"),
@@ -108,6 +110,10 @@
     timerLeft: GUESS_TIMER_SECONDS,
     timerId: null,
     tensionTickId: null,
+    roundId: 0,
+    endTimerId: null,
+    dealerTimerId: null,
+    callLockUntil: 0,
   };
 
   /* ========== Web Audio ========== */
@@ -261,7 +267,37 @@
     if (min < 1) return "最小須 ≥ 1 · Min must be ≥ 1";
     if (!(max > min)) return "最大須大於最小 · Max must be > Min";
     if (rangeSize(min, max) < 2) return "範圍至少要有 2 個數字 · Need at least 2 numbers";
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
+      return "數字太大 Number is too large";
+    }
+    if (max > MAX_CUSTOM_BOUND) {
+      return `最大不可超過 ${MAX_CUSTOM_BOUND} · Max cannot exceed ${MAX_CUSTOM_BOUND}`;
+    }
     return null;
+  }
+
+  function maxInputDigits() {
+    const hi = Math.max(1, Math.trunc(state.originalHigh || state.high || 1));
+    return Math.max(1, String(hi).length);
+  }
+
+  function callLocked() {
+    return Date.now() < state.callLockUntil;
+  }
+
+  function lockCalls() {
+    state.callLockUntil = Date.now() + CALL_LOCK_MS;
+  }
+
+  function clearPendingCallbacks() {
+    if (state.endTimerId != null) {
+      clearTimeout(state.endTimerId);
+      state.endTimerId = null;
+    }
+    if (state.dealerTimerId != null) {
+      clearTimeout(state.dealerTimerId);
+      state.dealerTimerId = null;
+    }
   }
 
   function fuseForSettings(min, max, fuseMode) {
@@ -298,7 +334,10 @@
     const range = selectedValue("range");
     els.passOptions.hidden = mode !== "pass";
     els.fuseBlock.hidden = mode !== "defuse";
-    els.customRange.hidden = range !== "custom";
+    const customOn = range === "custom";
+    els.customRange.hidden = !customOn;
+    els.customMin.disabled = !customOn;
+    els.customMax.disabled = !customOn;
     if (mode === "pass") {
       const vsDealer = opponent === "dealer";
       els.player2Label.hidden = vsDealer;
@@ -493,8 +532,10 @@
       btn.className = "pill";
       btn.textContent = String(n);
       btn.addEventListener("mousedown", (e) => e.preventDefault());
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
         if (state.ended || state.view !== "game") return;
+        if (ev.detail > 1 || callLocked()) return;
+        if (isDealerTurn()) return;
         const y = window.scrollY;
         state.input = String(n);
         renderInput();
@@ -638,6 +679,9 @@
 
   function startGame(settings) {
     clearTimers();
+    clearPendingCallbacks();
+    state.roundId += 1;
+    state.callLockUntil = 0;
     state.settings = settings;
     state.secret = randomInt(settings.min, settings.max);
     state.low = settings.min;
@@ -727,8 +771,11 @@
       }
     }
 
+    const endedRound = state.roundId;
     // Brief reveal then end screen
-    window.setTimeout(() => {
+    state.endTimerId = window.setTimeout(() => {
+      state.endTimerId = null;
+      if (state.roundId !== endedRound || !state.ended || state.view !== "game") return;
       renderEndScreen();
       showView("end");
     }, 700);
@@ -782,19 +829,20 @@
       return;
     }
 
-    // Pass mode: skipping burns nothing but advances the turn.
+    // Pass mode timeout is a forced call of the live-window midpoint,
+    // so the current player cannot skip a forced loss or stall the round.
+    const forced = midpoint(state.low, state.high);
     appendHistory("⏱", "時間到 Time up", currentPlayerName());
-    setFeedback("時間到", "Next player", "invalid");
+    setFeedback("時間到", `Forced call ${forced}`, "invalid");
     state.input = "";
     renderInput();
-    advanceTurn();
-    startGuessTimer();
-    maybeDealerMove();
+    submitCall(forced);
   }
 
   function submitCall(forcedValue) {
     if (state.ended || state.view !== "game") return;
     if (isDealerTurn() && forcedValue == null) return;
+    if (forcedValue == null && callLocked()) return;
 
     let value;
     if (forcedValue != null) {
@@ -823,6 +871,7 @@
     }
 
     els.inputHint.textContent = "";
+    lockCalls();
     const who = currentPlayerName();
     state.calls += 1;
     state.input = "";
@@ -882,7 +931,11 @@
   function maybeDealerMove() {
     if (!isDealerTurn() || state.ended) return;
     // Dealer always guesses exact midpoint of live window; does not know secret.
-    window.setTimeout(() => {
+    const dealerRound = state.roundId;
+    if (state.dealerTimerId != null) clearTimeout(state.dealerTimerId);
+    state.dealerTimerId = window.setTimeout(() => {
+      state.dealerTimerId = null;
+      if (state.roundId !== dealerRound) return;
       if (!isDealerTurn() || state.ended || state.view !== "game") return;
       const guess = midpoint(state.low, state.high);
       setFeedback("莊家叫號", `Dealer calls ${guess}`);
@@ -905,7 +958,7 @@
       return;
     }
     if (/^\d$/.test(key)) {
-      if (state.input.length >= 6) return;
+      if (state.input.length >= maxInputDigits()) return;
       state.input += key;
       renderInput();
       SFX.tap();
@@ -914,6 +967,8 @@
 
   function goHall() {
     clearTimers();
+    clearPendingCallbacks();
+    state.roundId += 1;
     state.ended = true;
     els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
     showView("lobby");
@@ -1009,7 +1064,18 @@
 
     window.addEventListener("keydown", (e) => {
       if (state.view !== "game" || state.ended) return;
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      const target = e.target;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+
+      if (e.key === "Enter") {
+        const control = target && target.closest && target.closest("button, a, summary, [role='button']");
+        if (control && !control.closest("#keypad")) return;
+        e.preventDefault();
+        handleKeypad("call");
+        return;
+      }
 
       if (e.key >= "0" && e.key <= "9") {
         e.preventDefault();
@@ -1017,9 +1083,6 @@
       } else if (e.key === "Backspace") {
         e.preventDefault();
         handleKeypad("delete");
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        handleKeypad("call");
       }
     });
   }
