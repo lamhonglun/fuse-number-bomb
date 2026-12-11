@@ -897,6 +897,13 @@
     return mode || "";
   }
 
+  function endModeEyebrow(mode) {
+    if (mode === "defuse") return "拆彈模式 • DEFUSE";
+    if (mode === "pass") return "傳炸彈 • PASS THE BOMB";
+    if (mode === "trigger") return "中招就輸 • TRIGGER THE BOMB";
+    return modeLabel(mode);
+  }
+
   function updateStatusChip() {
     if (state.view === "lobby") {
       els.statusChip.textContent = "主頁 Home";
@@ -1421,12 +1428,12 @@
           : "<em>總共估咗</em> Calls";
     }
 
+    els.endEyebrow.textContent = endModeEyebrow(s.mode);
+
     if (s.mode === "defuse") {
       if (state.winner) {
-        els.endEyebrow.textContent = "拆彈成功！ Defused!";
         els.endTitle.textContent = "拆彈成功！ Defused!";
       } else {
-        els.endEyebrow.textContent = "引線燒晒 Fuse gone";
         els.endTitle.textContent = "引線燒晒！下次再嚟 Soft pop — try again";
       }
       els.endStreakItem.hidden = false;
@@ -1434,7 +1441,6 @@
       els.endStreak.textContent = String(state.streak);
       els.endCalls.textContent = String(state.calls);
     } else if (s.mode === "trigger") {
-      els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
       if (state.endReason === "timeout") {
         els.endTitle.textContent = "時間到！炸彈爆咗！ Time's up · Boom!";
       } else {
@@ -1445,7 +1451,6 @@
       // Calls made before the bomb went off = safe calls only.
       els.endCalls.textContent = String(state.safeCalls);
     } else {
-      els.endEyebrow.textContent = "炸彈引爆！ BOOM!";
       if (state.endReason === "timeout") {
         els.endTitle.textContent = "時間到！炸彈爆咗！ Time's up · Boom!";
       } else {
