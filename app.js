@@ -1,0 +1,1037 @@
+(() => {
+  "use strict";
+
+  const GUESS_TIMER_SECONDS = 12;
+  const QUICK_PILL_THRESHOLD = 11;
+
+  const els = {
+    statusChip: document.getElementById("statusChip"),
+    btnHall: document.getElementById("btnHall"),
+    btnFullscreen: document.getElementById("btnFullscreen"),
+    btnMute: document.getElementById("btnMute"),
+    lobbyView: document.getElementById("lobbyView"),
+    gameView: document.getElementById("gameView"),
+    endView: document.getElementById("endView"),
+    lobbyForm: document.getElementById("lobbyForm"),
+    passOptions: document.getElementById("passOptions"),
+    nameRow: document.getElementById("nameRow"),
+    player1Name: document.getElementById("player1Name"),
+    player2Name: document.getElementById("player2Name"),
+    player2Label: document.getElementById("player2Label"),
+    customRange: document.getElementById("customRange"),
+    customMin: document.getElementById("customMin"),
+    customMax: document.getElementById("customMax"),
+    customHint: document.getElementById("customHint"),
+    fuseBlock: document.getElementById("fuseBlock"),
+    fusePreview: document.getElementById("fusePreview"),
+    lobbyError: document.getElementById("lobbyError"),
+    turnBanner: document.getElementById("turnBanner"),
+    ornamentStage: document.getElementById("ornamentStage"),
+    bombFace: document.getElementById("bombFace"),
+    confetti: document.getElementById("confetti"),
+    fuseDots: document.getElementById("fuseDots"),
+    timerWrap: document.getElementById("timerWrap"),
+    timerText: document.getElementById("timerText"),
+    timerFill: document.getElementById("timerFill"),
+    callHistory: document.getElementById("callHistory"),
+    feedbackBanner: document.getElementById("feedbackBanner"),
+    liveRange: document.getElementById("liveRange"),
+    rangeAlive: document.getElementById("rangeAlive"),
+    remainCount: document.getElementById("remainCount"),
+    callCount: document.getElementById("callCount"),
+    inputDisplay: document.getElementById("inputDisplay"),
+    inputHint: document.getElementById("inputHint"),
+    quickPills: document.getElementById("quickPills"),
+    pillRow: document.getElementById("pillRow"),
+    keypad: document.getElementById("keypad"),
+    endCard: document.getElementById("endCard"),
+    endEyebrow: document.getElementById("endEyebrow"),
+    endTitle: document.getElementById("endTitle"),
+    endSecret: document.getElementById("endSecret"),
+    endCalls: document.getElementById("endCalls"),
+    endStreak: document.getElementById("endStreak"),
+    endStreakItem: document.getElementById("endStreakItem"),
+    endLoserItem: document.getElementById("endLoserItem"),
+    endLoser: document.getElementById("endLoser"),
+    btnReplay: document.getElementById("btnReplay"),
+    btnEndHall: document.getElementById("btnEndHall"),
+    snowLayer: document.getElementById("snowLayer"),
+    lightBulbs: document.getElementById("lightBulbs"),
+  };
+
+  /** @type {{
+   *  view: 'lobby'|'game'|'end',
+   *  muted: boolean,
+   *  streak: number,
+   *  settings: object|null,
+   *  secret: number|null,
+   *  low: number,
+   *  high: number,
+   *  originalLow: number,
+   *  originalHigh: number,
+   *  fuseLeft: number|null,
+   *  fuseMax: number|null,
+   *  calls: number,
+   *  history: Array<object>,
+   *  input: string,
+   *  turnIndex: number,
+   *  players: string[],
+   *  ended: boolean,
+   *  winner: boolean|null,
+   *  loserName: string|null,
+   *  timerEnabled: boolean,
+   *  timerLeft: number,
+   *  timerId: number|null,
+   *  tensionTickId: number|null,
+   * }} */
+  const state = {
+    view: "lobby",
+    muted: true,
+    streak: Number(localStorage.getItem("fuseChristmasStreak") || 0) || 0,
+    settings: null,
+    secret: null,
+    low: 1,
+    high: 100,
+    originalLow: 1,
+    originalHigh: 100,
+    fuseLeft: null,
+    fuseMax: null,
+    calls: 0,
+    history: [],
+    input: "",
+    turnIndex: 0,
+    players: [],
+    ended: false,
+    winner: null,
+    loserName: null,
+    timerEnabled: false,
+    timerLeft: GUESS_TIMER_SECONDS,
+    timerId: null,
+    tensionTickId: null,
+  };
+
+  /* ========== Web Audio ========== */
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function tone({ freq = 440, type = "sine", duration = 0.12, gain = 0.08, when = 0, slideTo = null }) {
+    if (state.muted) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + when;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo != null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + duration);
+    }
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+
+  function noiseBurst({ duration = 0.05, gain = 0.04, when = 0, filterFreq = 1800 }) {
+    if (state.muted) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + when;
+    const len = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = filterFreq;
+    filter.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+    src.stop(t0 + duration + 0.01);
+  }
+
+  const SFX = {
+    tap() {
+      tone({ freq: 880, type: "triangle", duration: 0.05, gain: 0.05 });
+      tone({ freq: 1320, type: "sine", duration: 0.04, gain: 0.025, when: 0.01 });
+    },
+    higher() {
+      tone({ freq: 392, type: "sine", duration: 0.12, gain: 0.07 });
+      tone({ freq: 523, type: "sine", duration: 0.14, gain: 0.07, when: 0.09 });
+      tone({ freq: 659, type: "triangle", duration: 0.18, gain: 0.06, when: 0.18 });
+    },
+    lower() {
+      tone({ freq: 587, type: "sine", duration: 0.12, gain: 0.07 });
+      tone({ freq: 466, type: "sine", duration: 0.14, gain: 0.07, when: 0.1 });
+      tone({ freq: 349, type: "triangle", duration: 0.2, gain: 0.055, when: 0.2 });
+    },
+    invalid() {
+      tone({ freq: 120, type: "sine", duration: 0.14, gain: 0.07, slideTo: 80 });
+      noiseBurst({ duration: 0.06, gain: 0.03, filterFreq: 220 });
+    },
+    tension() {
+      noiseBurst({ duration: 0.04, gain: 0.035, filterFreq: 2400 });
+      tone({ freq: 980, type: "square", duration: 0.03, gain: 0.02 });
+    },
+    tick() {
+      tone({ freq: 760, type: "triangle", duration: 0.04, gain: 0.035 });
+    },
+    win() {
+      const notes = [523, 659, 784, 1046];
+      notes.forEach((f, i) => tone({ freq: f, type: "triangle", duration: 0.28, gain: 0.07, when: i * 0.08 }));
+      tone({ freq: 1568, type: "sine", duration: 0.35, gain: 0.04, when: 0.35 });
+      noiseBurst({ duration: 0.08, gain: 0.03, when: 0.1, filterFreq: 3200 });
+      noiseBurst({ duration: 0.06, gain: 0.025, when: 0.22, filterFreq: 4000 });
+    },
+    lose() {
+      // Gentle cork-pop 「輕輕啵一聲」
+      tone({ freq: 220, type: "sine", duration: 0.08, gain: 0.05, slideTo: 90 });
+      noiseBurst({ duration: 0.09, gain: 0.055, when: 0.02, filterFreq: 900 });
+      tone({ freq: 160, type: "triangle", duration: 0.16, gain: 0.035, when: 0.05, slideTo: 70 });
+    },
+  };
+
+  /* ========== Helpers ========== */
+  function ceilLog2(n) {
+    if (n <= 1) return 0;
+    return Math.ceil(Math.log2(n));
+  }
+
+  function rangeSize(min, max) {
+    return max - min + 1;
+  }
+
+  function standardFuse(min, max) {
+    return Math.max(1, ceilLog2(rangeSize(min, max)));
+  }
+
+  function shortFuse(min, max) {
+    return Math.max(1, standardFuse(min, max) - 2);
+  }
+
+  function midpoint(low, high) {
+    return Math.floor((low + high) / 2);
+  }
+
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function selectedValue(name) {
+    const el = document.querySelector(`input[name="${name}"]:checked`);
+    return el ? el.value : null;
+  }
+
+  function parseRangeSettings() {
+    const preset = selectedValue("range");
+    if (preset === "custom") {
+      const min = Number(els.customMin.value);
+      const max = Number(els.customMax.value);
+      return { min, max, label: `${min}–${max}`, custom: true };
+    }
+    const [a, b] = preset.split("-").map(Number);
+    return { min: a, max: b, label: `${a}–${b}`, custom: false };
+  }
+
+  function validateCustomRange(min, max) {
+    if (!Number.isInteger(min) || !Number.isInteger(max)) {
+      return "請輸入整數 Enter whole numbers";
+    }
+    if (min < 1) return "最小須 ≥ 1 · Min must be ≥ 1";
+    if (!(max > min)) return "最大須大於最小 · Max must be > Min";
+    if (rangeSize(min, max) < 2) return "範圍至少要有 2 個數字 · Need at least 2 numbers";
+    return null;
+  }
+
+  function fuseForSettings(min, max, fuseMode) {
+    if (fuseMode === "none") return null;
+    if (fuseMode === "short") return shortFuse(min, max);
+    return standardFuse(min, max);
+  }
+
+  function updateFusePreview() {
+    const mode = selectedValue("mode");
+    const fuseMode = selectedValue("fuse");
+    const range = parseRangeSettings();
+    if (mode !== "defuse") {
+      els.fusePreview.textContent = "";
+      return;
+    }
+    if (!Number.isFinite(range.min) || !Number.isFinite(range.max) || range.max <= range.min) {
+      els.fusePreview.textContent = "";
+      return;
+    }
+    const std = standardFuse(range.min, range.max);
+    if (fuseMode === "none") {
+      els.fusePreview.textContent = "· 無限 Unlimited";
+    } else if (fuseMode === "short") {
+      els.fusePreview.textContent = `· ${shortFuse(range.min, range.max)} 次 guesses`;
+    } else {
+      els.fusePreview.textContent = `· ${std} 次 guesses`;
+    }
+  }
+
+  function updateLobbyVisibility() {
+    const mode = selectedValue("mode");
+    const opponent = selectedValue("opponent");
+    const range = selectedValue("range");
+    els.passOptions.hidden = mode !== "pass";
+    els.fuseBlock.hidden = mode !== "defuse";
+    els.customRange.hidden = range !== "custom";
+    if (mode === "pass") {
+      const vsDealer = opponent === "dealer";
+      els.player2Label.hidden = vsDealer;
+      if (vsDealer) {
+        els.player2Name.value = "莊家 Dealer";
+      } else if (els.player2Name.value === "莊家 Dealer") {
+        els.player2Name.value = "玩家二 P2";
+      }
+    }
+    updateFusePreview();
+  }
+
+  function setMuteUI() {
+    els.btnMute.classList.toggle("is-active", state.muted);
+    els.btnMute.setAttribute("aria-pressed", String(state.muted));
+    els.btnMute.querySelector(".btn-zh").textContent = state.muted ? "靜音" : "有聲";
+    els.btnMute.querySelector(".btn-en").textContent = state.muted ? "Muted" : "Sound";
+  }
+
+  function updateStatusChip() {
+    if (state.view === "lobby") {
+      els.statusChip.textContent = "大廳 Lobby";
+      return;
+    }
+    const s = state.settings;
+    if (!s) return;
+    const modeLabel = s.mode === "defuse" ? "拆彈 Defuse" : "傳炸彈 Pass";
+    let extra = "";
+    if (s.mode === "defuse") {
+      if (s.fuseMax == null) extra = " · 無限引線 No fuse";
+      else extra = ` · 引線 Fuse ${state.fuseLeft ?? s.fuseMax}/${s.fuseMax}`;
+    } else {
+      extra = ` · ${s.opponent === "dealer" ? "vs 莊家 Dealer" : "雙人 2P"}`;
+    }
+    els.statusChip.textContent = `${modeLabel} · ${s.rangeLabel}${extra}`;
+  }
+
+  function showView(view) {
+    state.view = view;
+    els.lobbyView.hidden = view !== "lobby";
+    els.gameView.hidden = view !== "game";
+    els.endView.hidden = view !== "end";
+    updateStatusChip();
+  }
+
+  function clearTimers() {
+    if (state.timerId != null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+    if (state.tensionTickId != null) {
+      clearInterval(state.tensionTickId);
+      state.tensionTickId = null;
+    }
+  }
+
+  /* ========== Decor ========== */
+  function buildFairyLights() {
+    const colors = ["#c41e3a", "#d4af37", "#2f8f4e", "#ff6b6b", "#f0d78c"];
+    const frag = document.createDocumentFragment();
+    const count = 24;
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5) * (1200 / count);
+      const y = 18 + Math.sin(i * 0.9) * 8;
+      const color = colors[i % colors.length];
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", String(x));
+      circle.setAttribute("cy", String(y + 6));
+      circle.setAttribute("r", "5");
+      circle.setAttribute("fill", color);
+      circle.setAttribute("class", "bulb");
+      circle.style.color = color;
+      circle.style.animationDelay = `${(i % 7) * 0.22}s`;
+      frag.appendChild(circle);
+    }
+    els.lightBulbs.appendChild(frag);
+  }
+
+  function buildSnow() {
+    const count = window.matchMedia("(max-width: 560px)").matches ? 28 : 48;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < count; i++) {
+      const flake = document.createElement("span");
+      flake.className = "snowflake";
+      const size = 2 + Math.random() * 4;
+      flake.style.width = `${size}px`;
+      flake.style.height = `${size}px`;
+      flake.style.left = `${Math.random() * 100}%`;
+      flake.style.setProperty("--drift", `${(Math.random() - 0.5) * 80}px`);
+      flake.style.animationDuration = `${8 + Math.random() * 12}s`;
+      flake.style.animationDelay = `${-Math.random() * 16}s`;
+      flake.style.opacity = String(0.35 + Math.random() * 0.5);
+      frag.appendChild(flake);
+    }
+    els.snowLayer.appendChild(frag);
+  }
+
+  function burstConfetti() {
+    els.confetti.innerHTML = "";
+    const colors = ["#c41e3a", "#d4af37", "#2f8f4e", "#f7f0dd", "#ff6b6b"];
+    for (let i = 0; i < 36; i++) {
+      const bit = document.createElement("span");
+      const angle = (Math.PI * 2 * i) / 36 + Math.random() * 0.3;
+      const dist = 60 + Math.random() * 120;
+      bit.style.background = colors[i % colors.length];
+      bit.style.setProperty("--x", `${Math.cos(angle) * dist}px`);
+      bit.style.setProperty("--y", `${Math.sin(angle) * dist - 40}px`);
+      bit.style.setProperty("--r", `${Math.random() * 480}deg`);
+      bit.style.animationDelay = `${Math.random() * 0.12}s`;
+      els.confetti.appendChild(bit);
+    }
+  }
+
+  /* ========== Game UI ========== */
+  function setFeedback(zh, en, kind = "") {
+    els.feedbackBanner.classList.remove("is-higher", "is-lower", "is-invalid");
+    if (kind) els.feedbackBanner.classList.add(`is-${kind}`);
+    els.feedbackBanner.innerHTML = `<span class="feedback-zh">${zh}</span><span class="feedback-en">${en}</span>`;
+  }
+
+  function renderFuseDots() {
+    els.fuseDots.innerHTML = "";
+    if (state.settings?.mode !== "defuse") return;
+    if (state.fuseMax == null) {
+      const dot = document.createElement("span");
+      dot.className = "fuse-dot unlimited";
+      dot.textContent = "無限引線 No fuse";
+      els.fuseDots.appendChild(dot);
+      return;
+    }
+    for (let i = 0; i < state.fuseMax; i++) {
+      const dot = document.createElement("span");
+      dot.className = "fuse-dot" + (i >= state.fuseLeft ? " spent" : "");
+      els.fuseDots.appendChild(dot);
+    }
+  }
+
+  function renderRangeBar() {
+    const span = state.originalHigh - state.originalLow;
+    if (span <= 0) {
+      els.rangeAlive.style.left = "0%";
+      els.rangeAlive.style.width = "100%";
+      return;
+    }
+    const leftPct = ((state.low - state.originalLow) / span) * 100;
+    const widthPct = ((state.high - state.low) / span) * 100;
+    els.rangeAlive.style.left = `${Math.max(0, leftPct)}%`;
+    els.rangeAlive.style.width = `${Math.max(2, widthPct)}%`;
+  }
+
+  function renderStats() {
+    const remain = rangeSize(state.low, state.high);
+    els.liveRange.textContent = `${state.low} – ${state.high}`;
+    els.remainCount.innerHTML = `<em>剩</em> ${remain} <em>個</em>`;
+    els.callCount.innerHTML = `<em>已叫</em> ${state.calls} <em>次</em>`;
+    renderRangeBar();
+  }
+
+  function renderInput() {
+    els.inputDisplay.textContent = state.input === "" ? "—" : state.input;
+  }
+
+  function renderHistory() {
+    els.callHistory.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    state.history.forEach((item) => {
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <span class="call-num">${item.value}</span>
+        <span class="call-note">${item.note}</span>
+        <span class="call-who">${item.who || ""}</span>
+      `;
+      frag.appendChild(li);
+    });
+    els.callHistory.appendChild(frag);
+    els.callHistory.scrollTop = 0;
+  }
+
+  function renderQuickPills() {
+    const remain = rangeSize(state.low, state.high);
+    if (remain > QUICK_PILL_THRESHOLD || state.ended) {
+      els.quickPills.hidden = true;
+      els.pillRow.innerHTML = "";
+      return;
+    }
+    els.quickPills.hidden = false;
+    els.pillRow.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    for (let n = state.low; n <= state.high; n++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pill";
+      btn.textContent = String(n);
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => {
+        if (state.ended || state.view !== "game") return;
+        const y = window.scrollY;
+        state.input = String(n);
+        renderInput();
+        els.inputHint.textContent = "";
+        SFX.tap();
+        submitCall();
+        window.scrollTo(0, y);
+      });
+      frag.appendChild(btn);
+    }
+    els.pillRow.appendChild(frag);
+  }
+
+  function renderTurnBanner() {
+    if (state.settings?.mode !== "pass") {
+      els.turnBanner.hidden = true;
+      return;
+    }
+    els.turnBanner.hidden = false;
+    const name = state.players[state.turnIndex] || "—";
+    els.turnBanner.innerHTML = `<em>輪到</em> ${name} <em>Turn</em>`;
+  }
+
+  function updateTensionVisual() {
+    const tense =
+      state.settings?.mode === "defuse" &&
+      state.fuseLeft != null &&
+      state.fuseLeft <= 2 &&
+      !state.ended;
+    els.ornamentStage.classList.toggle("is-tension", tense);
+  }
+
+  function startTensionLoop() {
+    if (state.tensionTickId != null) {
+      clearInterval(state.tensionTickId);
+      state.tensionTickId = null;
+    }
+    const tense =
+      state.settings?.mode === "defuse" &&
+      state.fuseLeft != null &&
+      state.fuseLeft <= 2 &&
+      !state.ended;
+    if (!tense) return;
+    state.tensionTickId = window.setInterval(() => {
+      if (state.ended || state.view !== "game") return;
+      SFX.tension();
+    }, 1400);
+  }
+
+  function stopGuessTimer() {
+    if (state.timerId != null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function startGuessTimer() {
+    stopGuessTimer();
+    if (!state.timerEnabled || state.ended || state.view !== "game") {
+      els.timerWrap.hidden = true;
+      return;
+    }
+    // Dealer AI does not use the human timer while thinking.
+    if (isDealerTurn()) {
+      els.timerWrap.hidden = true;
+      return;
+    }
+    els.timerWrap.hidden = false;
+    els.timerWrap.classList.remove("is-urgent");
+    state.timerLeft = GUESS_TIMER_SECONDS;
+    els.timerText.textContent = `${state.timerLeft}s`;
+    els.timerFill.style.width = "100%";
+
+    state.timerId = window.setInterval(() => {
+      if (state.ended || state.view !== "game") {
+        stopGuessTimer();
+        return;
+      }
+      state.timerLeft -= 1;
+      const pct = Math.max(0, (state.timerLeft / GUESS_TIMER_SECONDS) * 100);
+      els.timerFill.style.width = `${pct}%`;
+      els.timerText.textContent = `${Math.max(0, state.timerLeft)}s`;
+      if (state.timerLeft <= 3) {
+        els.timerWrap.classList.add("is-urgent");
+        SFX.tick();
+      }
+      if (state.timerLeft <= 0) {
+        stopGuessTimer();
+        onTimerExpired();
+      }
+    }, 1000);
+  }
+
+  function isDealerTurn() {
+    return (
+      state.settings?.mode === "pass" &&
+      state.settings?.opponent === "dealer" &&
+      state.turnIndex === 1
+    );
+  }
+
+  function currentPlayerName() {
+    if (state.settings?.mode !== "pass") return "";
+    return state.players[state.turnIndex] || "";
+  }
+
+  /* ========== Core game ========== */
+  function collectSettings() {
+    const mode = selectedValue("mode");
+    const range = parseRangeSettings();
+    if (range.custom) {
+      const err = validateCustomRange(range.min, range.max);
+      if (err) return { error: err };
+    } else if (!Number.isInteger(range.min) || !Number.isInteger(range.max) || range.max <= range.min) {
+      return { error: "範圍無效 Invalid range" };
+    }
+
+    const fuseMode = selectedValue("fuse") || "standard";
+    const timer = selectedValue("timer") === "on";
+    const opponent = selectedValue("opponent") || "pvp";
+    const p1 = (els.player1Name.value || "玩家一 P1").trim() || "玩家一 P1";
+    let p2 = (els.player2Name.value || "玩家二 P2").trim() || "玩家二 P2";
+    if (mode === "pass" && opponent === "dealer") p2 = "莊家 Dealer";
+
+    const fuseMax = mode === "defuse" ? fuseForSettings(range.min, range.max, fuseMode) : null;
+
+    return {
+      settings: {
+        mode,
+        opponent,
+        rangeLabel: range.label,
+        min: range.min,
+        max: range.max,
+        fuseMode,
+        fuseMax,
+        timer,
+        players: mode === "pass" ? [p1, p2] : [],
+      },
+    };
+  }
+
+  function startGame(settings) {
+    clearTimers();
+    state.settings = settings;
+    state.secret = randomInt(settings.min, settings.max);
+    state.low = settings.min;
+    state.high = settings.max;
+    state.originalLow = settings.min;
+    state.originalHigh = settings.max;
+    state.fuseMax = settings.fuseMax;
+    state.fuseLeft = settings.fuseMax;
+    state.calls = 0;
+    state.history = [];
+    state.input = "";
+    state.turnIndex = 0;
+    state.players = settings.players.slice();
+    state.ended = false;
+    state.winner = null;
+    state.loserName = null;
+    state.timerEnabled = settings.timer;
+    state.timerLeft = GUESS_TIMER_SECONDS;
+
+    els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
+    els.confetti.innerHTML = "";
+    els.bombFace.textContent = "?";
+    els.inputHint.textContent = "";
+
+    showView("game");
+    setFeedback("準備好了", "開始猜吧 Start guessing");
+    renderFuseDots();
+    renderStats();
+    renderInput();
+    renderHistory();
+    renderQuickPills();
+    renderTurnBanner();
+    updateTensionVisual();
+    startTensionLoop();
+    startGuessTimer();
+    updateStatusChip();
+    window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+
+    // If somehow dealer starts first (shouldn't), handle it.
+    maybeDealerMove();
+  }
+
+  function appendHistory(value, note, who) {
+    state.history.unshift({ value, note, who });
+    renderHistory();
+  }
+
+  function advanceTurn() {
+    if (state.settings?.mode !== "pass") return;
+    state.turnIndex = (state.turnIndex + 1) % state.players.length;
+    renderTurnBanner();
+  }
+
+  function burnFuse() {
+    if (state.settings?.mode !== "defuse") return false;
+    if (state.fuseLeft == null) return false;
+    state.fuseLeft -= 1;
+    renderFuseDots();
+    updateTensionVisual();
+    startTensionLoop();
+    updateStatusChip();
+    return state.fuseLeft <= 0;
+  }
+
+  function endGame({ win, loserName = null }) {
+    clearTimers();
+    state.ended = true;
+    state.winner = win;
+    state.loserName = loserName;
+    els.bombFace.textContent = String(state.secret);
+    els.ornamentStage.classList.remove("is-tension");
+
+    if (win) {
+      SFX.win();
+      els.ornamentStage.classList.add("is-win");
+      burstConfetti();
+      if (state.settings.mode === "defuse") {
+        state.streak += 1;
+        localStorage.setItem("fuseChristmasStreak", String(state.streak));
+      }
+    } else {
+      SFX.lose();
+      els.ornamentStage.classList.add("is-lose");
+      if (state.settings.mode === "defuse") {
+        state.streak = 0;
+        localStorage.setItem("fuseChristmasStreak", "0");
+      }
+    }
+
+    // Brief reveal then end screen
+    window.setTimeout(() => {
+      renderEndScreen();
+      showView("end");
+    }, 700);
+  }
+
+  function renderEndScreen() {
+    const s = state.settings;
+    els.endCard.classList.toggle("is-win", !!state.winner);
+    els.endCard.classList.toggle("is-lose", !state.winner);
+
+    if (s.mode === "defuse") {
+      if (state.winner) {
+        els.endEyebrow.textContent = "拆彈成功 Defused";
+        els.endTitle.textContent = "聖誕禮物拆好了！ You saved Christmas!";
+      } else {
+        els.endEyebrow.textContent = "引線燒盡 Fuse gone";
+        els.endTitle.textContent = "輕輕啵一聲… 下次再來 Soft pop — try again";
+      }
+      els.endStreakItem.hidden = false;
+      els.endLoserItem.hidden = true;
+      els.endStreak.textContent = String(state.streak);
+    } else {
+      els.endEyebrow.textContent = "炸彈響了 Bomb popped";
+      els.endTitle.textContent = `${state.loserName || "—"} 叫中了 hit the number`;
+      els.endStreakItem.hidden = true;
+      els.endLoserItem.hidden = false;
+      els.endLoser.textContent = state.loserName || "—";
+    }
+
+    els.endSecret.textContent = String(state.secret);
+    els.endCalls.textContent = String(state.calls);
+  }
+
+  function onTimerExpired() {
+    if (state.ended || state.view !== "game") return;
+    els.inputHint.textContent = "時間到！換下一手 Time's up";
+    SFX.invalid();
+
+    if (state.settings.mode === "defuse") {
+      const dead = burnFuse();
+      appendHistory("⏱", "時間到 Time up", "");
+      if (dead) {
+        setFeedback("引線燒盡", "Fuse burned out", "invalid");
+        endGame({ win: false });
+        return;
+      }
+      setFeedback("時間到", "Fuse tick… try again", "invalid");
+      state.input = "";
+      renderInput();
+      startGuessTimer();
+      return;
+    }
+
+    // Pass mode: skipping burns nothing but advances the turn.
+    appendHistory("⏱", "時間到 Time up", currentPlayerName());
+    setFeedback("時間到", "Next player", "invalid");
+    state.input = "";
+    renderInput();
+    advanceTurn();
+    startGuessTimer();
+    maybeDealerMove();
+  }
+
+  function submitCall(forcedValue) {
+    if (state.ended || state.view !== "game") return;
+    if (isDealerTurn() && forcedValue == null) return;
+
+    let value;
+    if (forcedValue != null) {
+      value = forcedValue;
+    } else {
+      if (state.input === "") {
+        els.inputHint.textContent = "請輸入數字 Enter a number";
+        setFeedback("空白", "Type a number first", "invalid");
+        SFX.invalid();
+        return;
+      }
+      value = Number(state.input);
+      if (!Number.isInteger(value)) {
+        els.inputHint.textContent = "請輸入整數 Whole numbers only";
+        setFeedback("非整數", "Integers only", "invalid");
+        SFX.invalid();
+        return;
+      }
+    }
+
+    if (value < state.low || value > state.high) {
+      els.inputHint.textContent = `超出範圍 Out of range · ${state.low}–${state.high}`;
+      setFeedback("超出範圍", `${state.low} – ${state.high}`, "invalid");
+      SFX.invalid();
+      return;
+    }
+
+    els.inputHint.textContent = "";
+    const who = currentPlayerName();
+    state.calls += 1;
+    state.input = "";
+    renderInput();
+    stopGuessTimer();
+
+    if (value === state.secret) {
+      if (state.settings.mode === "defuse") {
+        appendHistory(value, "拆彈成功 Defused!", who);
+        setFeedback("拆彈成功！", "Defused!", "higher");
+        endGame({ win: true });
+      } else {
+        appendHistory(value, "炸彈響了 Boom!", who);
+        setFeedback("輕輕啵一聲", "You hit the bomb", "invalid");
+        endGame({ win: false, loserName: who });
+      }
+      return;
+    }
+
+    if (value < state.secret) {
+      state.low = value + 1;
+      appendHistory(value, "更高 Higher", who);
+      setFeedback("更高", "Higher", "higher");
+      SFX.higher();
+    } else {
+      state.high = value - 1;
+      appendHistory(value, "更低 Lower", who);
+      setFeedback("更低", "Lower", "lower");
+      SFX.lower();
+    }
+
+    renderStats();
+    renderQuickPills();
+
+    if (state.settings.mode === "defuse") {
+      const dead = burnFuse();
+      if (dead) {
+        setFeedback("引線燒盡", "Fuse burned out", "invalid");
+        endGame({ win: false });
+        return;
+      }
+      // Edge: window collapsed incorrectly shouldn't happen; still guard.
+      if (state.low > state.high) {
+        endGame({ win: false });
+        return;
+      }
+      startGuessTimer();
+      return;
+    }
+
+    // Pass the bomb
+    advanceTurn();
+    startGuessTimer();
+    maybeDealerMove();
+  }
+
+  function maybeDealerMove() {
+    if (!isDealerTurn() || state.ended) return;
+    // Dealer always guesses exact midpoint of live window; does not know secret.
+    window.setTimeout(() => {
+      if (!isDealerTurn() || state.ended || state.view !== "game") return;
+      const guess = midpoint(state.low, state.high);
+      setFeedback("莊家叫號", `Dealer calls ${guess}`);
+      submitCall(guess);
+    }, 750);
+  }
+
+  function handleKeypad(key) {
+    if (state.view !== "game" || state.ended) return;
+    if (isDealerTurn()) return;
+
+    if (key === "delete") {
+      state.input = state.input.slice(0, -1);
+      renderInput();
+      SFX.tap();
+      return;
+    }
+    if (key === "call") {
+      submitCall();
+      return;
+    }
+    if (/^\d$/.test(key)) {
+      if (state.input.length >= 6) return;
+      state.input += key;
+      renderInput();
+      SFX.tap();
+    }
+  }
+
+  function goHall() {
+    clearTimers();
+    state.ended = true;
+    els.ornamentStage.classList.remove("is-win", "is-lose", "is-tension");
+    showView("lobby");
+    updateFusePreview();
+  }
+
+  function replaySameRules() {
+    if (!state.settings) {
+      goHall();
+      return;
+    }
+    startGame({ ...state.settings, players: state.settings.players.slice() });
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore — some browsers block without gesture or support.
+    }
+  }
+
+  /* ========== Events ========== */
+  function bind() {
+    document.querySelectorAll('input[name="mode"], input[name="opponent"], input[name="range"], input[name="fuse"]').forEach((el) => {
+      el.addEventListener("change", () => {
+        updateLobbyVisibility();
+        els.lobbyError.hidden = true;
+      });
+    });
+
+    els.customMin.addEventListener("input", updateFusePreview);
+    els.customMax.addEventListener("input", updateFusePreview);
+
+    els.lobbyForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      const result = collectSettings();
+      if (result.error) {
+        els.lobbyError.hidden = false;
+        els.lobbyError.textContent = result.error;
+        SFX.invalid();
+        return;
+      }
+      els.lobbyError.hidden = true;
+      startGame(result.settings);
+    });
+
+    els.btnHall.addEventListener("click", () => {
+      ensureAudio();
+      goHall();
+    });
+    els.btnEndHall.addEventListener("click", () => {
+      ensureAudio();
+      goHall();
+    });
+    els.btnReplay.addEventListener("click", () => {
+      ensureAudio();
+      replaySameRules();
+    });
+    els.btnFullscreen.addEventListener("click", () => {
+      ensureAudio();
+      toggleFullscreen();
+    });
+    els.btnMute.addEventListener("click", () => {
+      state.muted = !state.muted;
+      setMuteUI();
+      if (!state.muted) {
+        ensureAudio();
+        SFX.tap();
+      }
+    });
+
+    // Prevent keypad focus from scrolling the page on click (hall / short viewports).
+    els.keypad.addEventListener("mousedown", (e) => {
+      const btn = e.target.closest("[data-key]");
+      if (!btn) return;
+      e.preventDefault();
+    });
+
+    els.keypad.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-key]");
+      if (!btn) return;
+      ensureAudio();
+      const y = window.scrollY;
+      handleKeypad(btn.getAttribute("data-key"));
+      window.scrollTo(0, y);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (state.view !== "game" || state.ended) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        handleKeypad(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        handleKeypad("delete");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        handleKeypad("call");
+      }
+    });
+  }
+
+  function init() {
+    buildFairyLights();
+    buildSnow();
+    setMuteUI();
+    updateLobbyVisibility();
+    showView("lobby");
+    bind();
+  }
+
+  init();
+})();

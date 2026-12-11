@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="FUSE 數字炸彈 — Christmas Hall Edition · party number-guessing game" />
+  <title>FUSE 數字炸彈 — Christmas Hall Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="brand">
+        <span class="brand-zh">FUSE 數字炸彈</span>
+        <span class="brand-en">Christmas Hall Edition</span>
+      </h1>
+      <p class="status-chip" id="statusChip" aria-live="polite">大廳 Lobby</p>
+    </div>
+    <div class="topbar-right">
+      <button type="button" class="btn btn-ghost" id="btnHall" title="回大廳 Hall">
+        <span class="btn-zh">回大廳</span>
+        <span class="btn-en">Hall</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="btnFullscreen" title="全螢幕 Fullscreen">
+        <span class="btn-zh">全螢幕</span>
+        <span class="btn-en">Fullscreen</span>
+      </button>
+      <button type="button" class="btn btn-ghost is-active" id="btnMute" title="靜音 Muted" aria-pressed="true">
+        <span class="btn-zh">靜音</span>
+        <span class="btn-en">Muted</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="fairy-lights" aria-hidden="true">
+    <svg viewBox="0 0 1200 40" preserveAspectRatio="none">
+      <path class="wire" d="M0,18 Q75,4 150,18 T300,18 T450,18 T600,18 T750,18 T900,18 T1050,18 T1200,18" />
+      <g id="lightBulbs"></g>
+    </svg>
+  </div>
+
+  <main class="stage">
+    <!-- LOBBY -->
+    <section class="panel lobby" id="lobbyView" aria-label="大廳 Lobby">
+      <div class="lobby-hero">
+        <div class="ornament-stage lobby-ornament" aria-hidden="true">
+          <svg class="wreath-bomb" viewBox="0 0 240 260" role="img">
+            <defs>
+              <radialGradient id="baubleGrad" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stop-color="#ff6b6b" />
+                <stop offset="55%" stop-color="#c41e3a" />
+                <stop offset="100%" stop-color="#7a1024" />
+              </radialGradient>
+              <linearGradient id="goldCap" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffe9a8" />
+                <stop offset="100%" stop-color="#c9a227" />
+              </linearGradient>
+            </defs>
+            <g class="wreath">
+              <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
+              <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
+              <circle cx="48" cy="90" r="7" fill="#c41e3a" />
+              <circle cx="190" cy="96" r="6" fill="#d4af37" />
+              <circle cx="56" cy="180" r="6" fill="#d4af37" />
+              <circle cx="186" cy="176" r="7" fill="#c41e3a" />
+              <circle cx="120" cy="42" r="8" fill="#c41e3a" />
+              <circle cx="120" cy="232" r="7" fill="#d4af37" />
+            </g>
+            <g class="bomb-body">
+              <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCap)" />
+              <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
+              <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
+              <circle cx="120" cy="140" r="62" fill="url(#baubleGrad)" />
+              <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
+              <text x="120" y="150" text-anchor="middle" class="bomb-face">?</text>
+            </g>
+          </svg>
+        </div>
+        <div class="lobby-copy">
+          <p class="eyebrow">派對遊戲 Party Game</p>
+          <h2>點燃引線，猜中數字<br /><span>Light the fuse &amp; call the number</span></h2>
+          <p class="lede">大堂投影與手機皆可 · Hall projector &amp; mobile ready</p>
+        </div>
+      </div>
+
+      <details class="rules accordion">
+        <summary>
+          <span class="btn-zh">怎樣玩</span>
+          <span class="btn-en">How it plays</span>
+        </summary>
+        <div class="rules-body">
+          <ol>
+            <li><strong>拆彈 Defuse</strong>：在引線燒完前猜中隱藏數字。每次錯誤會燒掉一截引線，並得到「更高 Higher」或「更低 Lower」提示。<br />Guess the secret before the fuse runs out. Wrong calls burn a fuse segment and reveal Higher / Lower.</li>
+            <li><strong>傳炸彈 Pass the bomb</strong>：兩人或對戰莊家輪流叫號；誰叫中隱藏數字就輸了。莊家 AI 不知道答案，永遠猜現時範圍的中點。<br />Take turns on one device. Whoever hits the secret loses. Dealer AI never knows the secret and always picks the live-window midpoint.</li>
+            <li>只接受範圍內整數；空白或越界不會燒引線、也不換手。<br />Blank / non-integer / out-of-range calls are blocked gently — no fuse burn, no turn advance.</li>
+            <li>剩 11 個或以內時，可直接點選「可以直接點 Tap a number」快捷按鈕。<br />When ≤11 numbers remain, tap any remaining number from the quick pills.</li>
+          </ol>
+        </div>
+      </details>
+
+      <form class="lobby-form" id="lobbyForm">
+        <fieldset class="field-block">
+          <legend>
+            <span class="btn-zh">模式 Mode</span>
+          </legend>
+          <div class="seg" role="radiogroup" aria-label="模式 Mode">
+            <label class="seg-opt">
+              <input type="radio" name="mode" value="defuse" checked />
+              <span><em>拆彈</em> Defuse</span>
+            </label>
+            <label class="seg-opt">
+              <input type="radio" name="mode" value="pass" />
+              <span><em>傳炸彈</em> Pass the bomb</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="pass-options" id="passOptions" hidden>
+          <fieldset class="field-block">
+            <legend>
+              <span class="btn-zh">對手 Opponent</span>
+            </legend>
+            <div class="seg" role="radiogroup" aria-label="對手 Opponent">
+              <label class="seg-opt">
+                <input type="radio" name="opponent" value="pvp" checked />
+                <span><em>雙人</em> 2 Players</span>
+              </label>
+              <label class="seg-opt">
+                <input type="radio" name="opponent" value="dealer" />
+                <span><em>莊家</em> Dealer AI</span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="name-row" id="nameRow">
+            <label>
+              <span class="lbl"><em>玩家一</em> Player 1</span>
+              <input type="text" id="player1Name" maxlength="16" value="玩家一 P1" autocomplete="off" />
+            </label>
+            <label id="player2Label">
+              <span class="lbl"><em>玩家二</em> Player 2</span>
+              <input type="text" id="player2Name" maxlength="16" value="玩家二 P2" autocomplete="off" />
+            </label>
+          </div>
+        </div>
+
+        <fieldset class="field-block">
+          <legend>
+            <span class="btn-zh">範圍 Range</span>
+          </legend>
+          <div class="seg wrap" role="radiogroup" aria-label="範圍 Range" id="rangePresets">
+            <label class="seg-opt"><input type="radio" name="range" value="1-50" checked /><span>1–50</span></label>
+            <label class="seg-opt"><input type="radio" name="range" value="1-100" /><span>1–100</span></label>
+            <label class="seg-opt"><input type="radio" name="range" value="1-200" /><span>1–200</span></label>
+            <label class="seg-opt"><input type="radio" name="range" value="1-300" /><span>1–300</span></label>
+            <label class="seg-opt"><input type="radio" name="range" value="1-500" /><span>1–500</span></label>
+            <label class="seg-opt"><input type="radio" name="range" value="custom" /><span><em>自訂</em> Custom</span></label>
+          </div>
+          <div class="custom-range" id="customRange" hidden>
+            <label>
+              <span class="lbl"><em>最小</em> Min</span>
+              <input type="number" id="customMin" min="1" step="1" value="1" />
+            </label>
+            <label>
+              <span class="lbl"><em>最大</em> Max</span>
+              <input type="number" id="customMax" min="2" step="1" value="100" />
+            </label>
+            <p class="hint" id="customHint">Min ≥ 1 · Max &gt; Min · 至少 2 個數字 at least 2 numbers</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="field-block" id="fuseBlock">
+          <legend>
+            <span class="btn-zh">引線 Fuse</span>
+            <span class="fuse-preview" id="fusePreview"></span>
+          </legend>
+          <div class="seg" role="radiogroup" aria-label="引線 Fuse">
+            <label class="seg-opt">
+              <input type="radio" name="fuse" value="standard" checked />
+              <span><em>標準</em> Standard</span>
+            </label>
+            <label class="seg-opt">
+              <input type="radio" name="fuse" value="short" />
+              <span><em>短引線</em> Short</span>
+            </label>
+            <label class="seg-opt">
+              <input type="radio" name="fuse" value="none" />
+              <span><em>不需要引線</em> No fuse</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field-block">
+          <legend>
+            <span class="btn-zh">每猜限時 Per-guess timer</span>
+          </legend>
+          <div class="seg" role="radiogroup" aria-label="每猜限時 Per-guess timer">
+            <label class="seg-opt">
+              <input type="radio" name="timer" value="off" checked />
+              <span><em>不限時</em> Off</span>
+            </label>
+            <label class="seg-opt">
+              <input type="radio" name="timer" value="on" />
+              <span><em>限時輸入</em> On · 12s</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <p class="form-error" id="lobbyError" role="alert" hidden></p>
+
+        <button type="submit" class="btn btn-primary btn-cta" id="btnLight">
+          <span class="btn-zh">點燃引線</span>
+          <span class="btn-en">Light the fuse</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- GAME -->
+    <section class="panel game" id="gameView" hidden aria-label="遊戲 Gameplay">
+      <div class="game-grid">
+        <div class="col-left">
+          <div class="turn-banner" id="turnBanner" hidden></div>
+          <div class="ornament-stage play-ornament" id="ornamentStage">
+            <svg class="wreath-bomb" id="playBomb" viewBox="0 0 240 260" role="img" aria-label="Christmas ornament bomb">
+              <defs>
+                <radialGradient id="baubleGradPlay" cx="35%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#ff6b6b" />
+                  <stop offset="55%" stop-color="#c41e3a" />
+                  <stop offset="100%" stop-color="#7a1024" />
+                </radialGradient>
+                <linearGradient id="goldCapPlay" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffe9a8" />
+                  <stop offset="100%" stop-color="#c9a227" />
+                </linearGradient>
+              </defs>
+              <g class="wreath">
+                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
+                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
+                <circle cx="48" cy="90" r="7" fill="#c41e3a" />
+                <circle cx="190" cy="96" r="6" fill="#d4af37" />
+                <circle cx="56" cy="180" r="6" fill="#d4af37" />
+                <circle cx="186" cy="176" r="7" fill="#c41e3a" />
+                <circle cx="120" cy="42" r="8" fill="#c41e3a" />
+                <circle cx="120" cy="232" r="7" fill="#d4af37" />
+              </g>
+              <g class="bomb-body">
+                <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCapPlay)" />
+                <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
+                <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
+                <circle cx="120" cy="140" r="62" fill="url(#baubleGradPlay)" />
+                <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
+                <text x="120" y="152" text-anchor="middle" class="bomb-face" id="bombFace">?</text>
+              </g>
+            </svg>
+            <div class="confetti" id="confetti" aria-hidden="true"></div>
+          </div>
+
+          <div class="fuse-dots" id="fuseDots" aria-label="剩餘引線 Remaining fuse"></div>
+          <div class="timer-bar-wrap" id="timerWrap" hidden>
+            <div class="timer-label">
+              <span><em>限時</em> Timer</span>
+              <strong id="timerText">12s</strong>
+            </div>
+            <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+          </div>
+
+          <div class="history">
+            <h3><em>呼叫紀錄</em> Calls</h3>
+            <ul id="callHistory" class="call-list"></ul>
+          </div>
+        </div>
+
+        <div class="col-right">
+          <div class="feedback-banner" id="feedbackBanner" aria-live="polite">
+            <span class="feedback-zh">準備好了 Ready</span>
+            <span class="feedback-en">點燃後開始猜 Start guessing</span>
+          </div>
+
+          <div class="live-window">
+            <div class="live-meta">
+              <span><em>現時範圍</em> Live window</span>
+              <strong id="liveRange">1 – 100</strong>
+            </div>
+            <div class="range-bar" aria-hidden="true">
+              <div class="range-full">
+                <div class="range-alive" id="rangeAlive"></div>
+              </div>
+            </div>
+            <div class="stats-row">
+              <span id="remainCount"><em>剩</em> 100 <em>個</em></span>
+              <span id="callCount"><em>已叫</em> 0 <em>次</em></span>
+            </div>
+          </div>
+
+          <div class="input-panel">
+            <div class="input-label"><em>撳數字</em> Tap digits</div>
+            <div class="input-display" id="inputDisplay" aria-live="polite">—</div>
+            <p class="input-hint" id="inputHint" role="status"></p>
+
+            <div class="quick-pills" id="quickPills" hidden>
+              <div class="quick-label"><em>可以直接點</em> Tap a number</div>
+              <div class="pill-row" id="pillRow"></div>
+            </div>
+
+            <div class="keypad" id="keypad" role="group" aria-label="數字鍵盤 Numeric keypad">
+              <button type="button" class="key" data-key="1">1</button>
+              <button type="button" class="key" data-key="2">2</button>
+              <button type="button" class="key" data-key="3">3</button>
+              <button type="button" class="key" data-key="4">4</button>
+              <button type="button" class="key" data-key="5">5</button>
+              <button type="button" class="key" data-key="6">6</button>
+              <button type="button" class="key" data-key="7">7</button>
+              <button type="button" class="key" data-key="8">8</button>
+              <button type="button" class="key" data-key="9">9</button>
+              <button type="button" class="key key-action" data-key="delete">
+                <span class="btn-zh">刪除</span>
+                <span class="btn-en">Delete</span>
+              </button>
+              <button type="button" class="key" data-key="0">0</button>
+              <button type="button" class="key key-call" data-key="call">
+                <span class="btn-zh">叫這個</span>
+                <span class="btn-en">Call</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- END -->
+    <section class="panel end" id="endView" hidden aria-label="結算 End screen">
+      <div class="end-card" id="endCard">
+        <p class="end-eyebrow" id="endEyebrow"></p>
+        <h2 id="endTitle"></h2>
+        <p class="end-secret">
+          <span><em>答案</em> Secret</span>
+          <strong id="endSecret">—</strong>
+        </p>
+        <ul class="end-stats">
+          <li><span><em>已叫</em> Calls</span><strong id="endCalls">0</strong></li>
+          <li id="endStreakItem"><span><em>連續拆彈</em> Defuse streak</span><strong id="endStreak">0</strong></li>
+          <li id="endLoserItem" hidden><span><em>引爆者</em> Triggered by</span><strong id="endLoser">—</strong></li>
+        </ul>
+        <div class="end-actions">
+          <button type="button" class="btn btn-primary" id="btnReplay">
+            <span class="btn-zh">再玩一局</span>
+            <span class="btn-en">Same rules</span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="btnEndHall">
+            <span class="btn-zh">回大廳</span>
+            <span class="btn-en">Hall</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="frame-border" aria-hidden="true"></div>
+  <script src="app.js"></script>
+</body>
+</html>
