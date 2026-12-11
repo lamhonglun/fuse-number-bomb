@@ -30,4 +30,4 @@ Settings → Pages → Deploy from branch → `/` (root). Site serves `index.htm
 
 Optional **per-guess timer**: custom duration in seconds (3–600) or minutes (1–10). In Defuse, timeout burns one fuse; in Pass the bomb and Trigger the bomb, timeout pops the bomb for the current caller.
 
-Sound starts **muted** for hall projectors; unmute from the top bar (**音效開啟 Sound On**).
+Sound starts **muted** for hall projectors; unmute from the top bar (**音效開啟 Sound On**) — a soft confirmation chime verifies speaker volume. All SFX are synthesized with the Web Audio API (no audio files). Each mode has distinct end-of-round cues (Defuse fanfare / fizzle, Pass crackle–pop–wah vs dealer-win chime, Trigger party pop + reveal sting / timeout double-beep). Tapping **再玩一局** or **返回主頁** fades out any playing end SFX. AudioContext is unlocked on Sound On, start round, and keypad taps for iOS Safari.
