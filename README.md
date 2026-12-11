@@ -24,9 +24,10 @@ Settings → Pages → Deploy from branch → `/` (root). Site serves `index.htm
 
 ## Modes
 
-- **拆彈 Defuse** — guess the secret before the fuse runs out
-- **傳炸彈 Pass the bomb** — 2 players or vs Dealer AI (midpoint of the live window); whoever hits the secret loses
+- **拆彈 Defuse** — guess the secret before the fuse runs out. Wrong calls burn a fuse segment and reveal Higher / Lower.
+- **傳炸彈 Pass the bomb** — 2 players or vs Dealer AI (midpoint of the live window); whoever hits the secret loses.
+- **觸發炸彈 Trigger the bomb** — open party / group play on one screen. No player names, no fuse, any number of callers take turns. Safe guesses shrink the live window and raise **已安全 Safe calls**; whoever hits the secret (or lets the per-guess timer run out) triggers the bomb and loses the round.
 
-Optional **per-guess timer**: custom duration in seconds (3–600) or minutes (1–10). In Defuse, timeout burns one fuse; in Pass the bomb, timeout gently pops the bomb for the current player.
+Optional **per-guess timer**: custom duration in seconds (3–600) or minutes (1–10). In Defuse, timeout burns one fuse; in Pass the bomb and Trigger the bomb, timeout gently pops the bomb for the current caller.
 
 Sound starts **muted** for hall projectors; unmute from the top bar.
