@@ -49,37 +49,47 @@
     <section class="panel lobby" id="lobbyView" aria-label="主頁 Home">
       <div class="lobby-hero">
         <div class="ornament-stage lobby-ornament" aria-hidden="true">
-          <svg class="wreath-bomb" viewBox="0 0 240 260" role="img">
-            <defs>
-              <radialGradient id="baubleGrad" cx="35%" cy="30%" r="65%">
-                <stop offset="0%" stop-color="#ff6b6b" />
-                <stop offset="55%" stop-color="#c41e3a" />
-                <stop offset="100%" stop-color="#7a1024" />
-              </radialGradient>
-              <linearGradient id="goldCap" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#ffe9a8" />
-                <stop offset="100%" stop-color="#c9a227" />
-              </linearGradient>
-            </defs>
-            <g class="wreath">
-              <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
-              <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
-              <circle cx="48" cy="90" r="7" fill="#c41e3a" />
-              <circle cx="190" cy="96" r="6" fill="#d4af37" />
-              <circle cx="56" cy="180" r="6" fill="#d4af37" />
-              <circle cx="186" cy="176" r="7" fill="#c41e3a" />
-              <circle cx="120" cy="42" r="8" fill="#c41e3a" />
-              <circle cx="120" cy="232" r="7" fill="#d4af37" />
-            </g>
-            <g class="bomb-body">
-              <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCap)" />
-              <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
-              <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
-              <circle cx="120" cy="140" r="62" fill="url(#baubleGrad)" />
-              <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
-              <text x="120" y="150" text-anchor="middle" class="bomb-face">?</text>
-            </g>
-          </svg>
+          <div class="bomb-visual">
+            <img
+              class="bomb-png"
+              src="./images/bomb.png"
+              alt=""
+              width="1780"
+              height="2224"
+              decoding="async"
+            />
+            <svg class="wreath-bomb bomb-fallback" viewBox="0 0 240 260" role="img" hidden>
+              <defs>
+                <radialGradient id="baubleGrad" cx="35%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#ff6b6b" />
+                  <stop offset="55%" stop-color="#c41e3a" />
+                  <stop offset="100%" stop-color="#7a1024" />
+                </radialGradient>
+                <linearGradient id="goldCap" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffe9a8" />
+                  <stop offset="100%" stop-color="#c9a227" />
+                </linearGradient>
+              </defs>
+              <g class="wreath">
+                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
+                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
+                <circle cx="48" cy="90" r="7" fill="#c41e3a" />
+                <circle cx="190" cy="96" r="6" fill="#d4af37" />
+                <circle cx="56" cy="180" r="6" fill="#d4af37" />
+                <circle cx="186" cy="176" r="7" fill="#c41e3a" />
+                <circle cx="120" cy="42" r="8" fill="#c41e3a" />
+                <circle cx="120" cy="232" r="7" fill="#d4af37" />
+              </g>
+              <g class="bomb-body">
+                <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCap)" />
+                <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
+                <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
+                <circle cx="120" cy="140" r="62" fill="url(#baubleGrad)" />
+                <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
+                <text x="120" y="150" text-anchor="middle" class="bomb-face">?</text>
+              </g>
+            </svg>
+          </div>
         </div>
         <div class="lobby-copy">
           <p class="eyebrow">派對遊戲 Party Game</p>
@@ -259,37 +269,48 @@
         <div class="col-left">
           <div class="turn-banner" id="turnBanner" hidden></div>
           <div class="ornament-stage play-ornament" id="ornamentStage">
-            <svg class="wreath-bomb" id="playBomb" viewBox="0 0 240 260" role="img" aria-label="Christmas ornament bomb">
-              <defs>
-                <radialGradient id="baubleGradPlay" cx="35%" cy="30%" r="65%">
-                  <stop offset="0%" stop-color="#ff6b6b" />
-                  <stop offset="55%" stop-color="#c41e3a" />
-                  <stop offset="100%" stop-color="#7a1024" />
-                </radialGradient>
-                <linearGradient id="goldCapPlay" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#ffe9a8" />
-                  <stop offset="100%" stop-color="#c9a227" />
-                </linearGradient>
-              </defs>
-              <g class="wreath">
-                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
-                <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
-                <circle cx="48" cy="90" r="7" fill="#c41e3a" />
-                <circle cx="190" cy="96" r="6" fill="#d4af37" />
-                <circle cx="56" cy="180" r="6" fill="#d4af37" />
-                <circle cx="186" cy="176" r="7" fill="#c41e3a" />
-                <circle cx="120" cy="42" r="8" fill="#c41e3a" />
-                <circle cx="120" cy="232" r="7" fill="#d4af37" />
-              </g>
-              <g class="bomb-body">
-                <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCapPlay)" />
-                <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
-                <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
-                <circle cx="120" cy="140" r="62" fill="url(#baubleGradPlay)" />
-                <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
-                <text x="120" y="152" text-anchor="middle" class="bomb-face" id="bombFace">?</text>
-              </g>
-            </svg>
+            <div class="bomb-visual">
+              <img
+                class="bomb-png"
+                src="./images/bomb.png"
+                alt="Christmas ornament bomb"
+                width="1780"
+                height="2224"
+                decoding="async"
+              />
+              <svg class="wreath-bomb bomb-fallback" id="playBomb" viewBox="0 0 240 260" role="img" aria-label="Christmas ornament bomb" hidden>
+                <defs>
+                  <radialGradient id="baubleGradPlay" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stop-color="#ff6b6b" />
+                    <stop offset="55%" stop-color="#c41e3a" />
+                    <stop offset="100%" stop-color="#7a1024" />
+                  </radialGradient>
+                  <linearGradient id="goldCapPlay" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffe9a8" />
+                    <stop offset="100%" stop-color="#c9a227" />
+                  </linearGradient>
+                </defs>
+                <g class="wreath">
+                  <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#1f6b3a" stroke-width="22" />
+                  <ellipse cx="120" cy="138" rx="98" ry="100" fill="none" stroke="#2f8f4e" stroke-width="10" opacity="0.55" />
+                  <circle cx="48" cy="90" r="7" fill="#c41e3a" />
+                  <circle cx="190" cy="96" r="6" fill="#d4af37" />
+                  <circle cx="56" cy="180" r="6" fill="#d4af37" />
+                  <circle cx="186" cy="176" r="7" fill="#c41e3a" />
+                  <circle cx="120" cy="42" r="8" fill="#c41e3a" />
+                  <circle cx="120" cy="232" r="7" fill="#d4af37" />
+                </g>
+                <g class="bomb-body">
+                  <rect x="104" y="58" width="32" height="18" rx="3" fill="url(#goldCapPlay)" />
+                  <path class="fuse-path" d="M120 58 C120 40, 138 36, 148 28" fill="none" stroke="#8b6914" stroke-width="4" stroke-linecap="round" />
+                  <circle class="fuse-spark" cx="148" cy="28" r="5" fill="#ffd166" />
+                  <circle cx="120" cy="140" r="62" fill="url(#baubleGradPlay)" />
+                  <ellipse cx="98" cy="118" rx="18" ry="12" fill="#fff" opacity="0.22" />
+                  <text x="120" y="152" text-anchor="middle" class="bomb-face">?</text>
+                </g>
+              </svg>
+              <div class="bomb-reveal" id="bombFace" hidden aria-hidden="true"></div>
+            </div>
             <div class="confetti" id="confetti" aria-hidden="true"></div>
           </div>
 

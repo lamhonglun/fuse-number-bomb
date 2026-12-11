@@ -7,6 +7,7 @@ Single-page Christmas party number-guessing game. Static files only — deploy o
 - `index.html` — structure & bilingual UI
 - `styles.css` — Christmas Hall theme (projector + mobile)
 - `app.js` — game logic & sound effects (MP3 + Web Audio fallback)
+- `images/bomb.png` — transparent ornament-bomb graphic (relative path for GitHub Pages; SVG fallback if missing)
 - `sounds/` — external MP3 cues for taps, higher/lower, invalid, tick, win, boom, timeout boom
 
 ## Play locally
