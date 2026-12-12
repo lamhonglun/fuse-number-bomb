@@ -11,6 +11,7 @@
   const CUSTOM_FUSE_MAX = 99;
   const FUSE_DOT_DISPLAY_MAX = 12;
   const QUICK_PILL_THRESHOLD = 11;
+  const TENSION_REMAIN_THRESHOLD = 5;
   const MAX_CUSTOM_BOUND = 1_000_000_000;
   const CALL_LOCK_MS = 400;
 
@@ -1121,10 +1122,15 @@
   }
 
   function updateTensionVisual() {
+    const mode = state.settings?.mode;
     const fuseTense =
-      state.settings?.mode === "defuse" &&
+      mode === "defuse" &&
       state.fuseLeft != null &&
       state.fuseLeft <= 2 &&
+      !state.ended;
+    const narrowTense =
+      (mode === "pass" || mode === "trigger") &&
+      rangeSize(state.low, state.high) <= TENSION_REMAIN_THRESHOLD &&
       !state.ended;
     const timerTense =
       !!state.timerEnabled &&
@@ -1133,7 +1139,7 @@
       !els.timerWrap.hidden &&
       state.timerLeft <= TIMER_URGENT_SECONDS &&
       state.timerLeft > 0;
-    els.ornamentStage.classList.toggle("is-tension", fuseTense || timerTense);
+    els.ornamentStage.classList.toggle("is-tension", fuseTense || narrowTense || timerTense);
   }
 
   function hideBombReveal() {
@@ -1578,6 +1584,7 @@
     renderStats();
     renderQuickPills();
     updateStatusChip();
+    updateTensionVisual();
 
     if (state.settings.mode === "defuse") {
       const dead = burnFuse();
